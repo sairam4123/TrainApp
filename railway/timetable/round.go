@@ -27,6 +27,9 @@ import (
 // the trains behind it in turn, so the trains are rounded again until no
 // departure moves.
 //
+// Before any of that, each line wait goes back to the train's last stop or
+// halt before it (see moveLineWaits), so the train waits there instead.
+//
 // The one exception is two trains that run through a station so close
 // together that each needs the other's track there: a crossing on the run,
 // say. Their waits go back to stops whose rounded times cannot keep the
@@ -37,6 +40,7 @@ func Round(tt Timetable, cfg Config) Timetable {
 	for i := range tt.Trains {
 		tt.Trains[i].Points = slices.Clone(tt.Trains[i].Points)
 	}
+	moveLineWaits(&tt)
 	for {
 		out, cycle := settle(tt, cfg)
 		if cycle == nil {

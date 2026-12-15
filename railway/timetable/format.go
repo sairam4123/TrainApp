@@ -1,6 +1,7 @@
 package timetable
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -95,6 +96,20 @@ func notes(p Point) []string {
 		} else {
 			out = append(out, fmt.Sprintf("dwell +%s (%s)", FormatMin(h.Min), why))
 		}
+	}
+	for _, lw := range p.LineWaits {
+		note := fmt.Sprintf("line wait %s on %s", FormatMin(lw.Min), cmp.Or(lw.Name, lw.Track))
+		if lw.For != "" {
+			note += " for " + lw.For
+		}
+		out = append(out, note)
+	}
+	for _, lw := range p.WaitsAhead {
+		note := "+" + FormatMin(lw.Min)
+		if lw.For != "" {
+			note += " for " + lw.For
+		}
+		out = append(out, note+" (line wait to "+lw.To+")")
 	}
 	for _, s := range p.SignalStops {
 		note := fmt.Sprintf("stopped at signal %s min on %s", FormatMin(s.Min), s.Track)

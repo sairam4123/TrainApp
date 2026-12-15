@@ -162,6 +162,13 @@ type Point struct {
 	// previous point. Round keeps the order of trains on each; a timetable
 	// without them keeps it on platforms only.
 	Via []Via `json:"via,omitempty"`
+	// LineWaits are the precedence holds on the line on the way here, and
+	// the running time each cost (linewaits.go). Round moves them back to
+	// the last stop or halt, as WaitsAhead.
+	LineWaits []LineWait `json:"line_waits,omitempty"`
+	// WaitsAhead are, in a rounded timetable, the line waits further on that
+	// the train waits out here instead.
+	WaitsAhead []LineWait `json:"waits_ahead,omitempty"`
 }
 
 // Via is a track a train ran over between two points, by id: its front
@@ -275,6 +282,7 @@ func FromRun(s *sim.Sim, cfg Config) Timetable {
 		tr.fill()
 		tt.Trains = append(tt.Trains, tr)
 	}
+	lineWaits(s, &tt)
 	return tt
 }
 

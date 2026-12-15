@@ -221,7 +221,7 @@ func (disp *Dispatcher) safe(requester *TrainController, route *interlocking.Rou
 
 // searchBudget caps how many states the check looks at when it has to try
 // moving trains on a stop at a time. Running out counts as unsafe.
-const searchBudget = 256
+const searchBudget = 4096
 
 // safetyCheck searches for an order in which every participant can finish.
 type safetyCheck struct {

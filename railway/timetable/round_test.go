@@ -1,6 +1,8 @@
 package timetable_test
 
 import (
+	"os"
+	"strings"
 	"testing"
 	"trainapp/railway/timetable"
 )
@@ -64,5 +66,104 @@ func TestLoadConfig(t *testing.T) {
 		if _, err := timetable.LoadConfig([]byte(bad)); err == nil {
 			t.Errorf("%s accepted", bad)
 		}
+	}
+}
+
+// lineWaitTimetable has a train stop at A, pass B and stop at C, held on the
+// line on track "bc" on the way to C for 3 minutes. The way to C is "b1",
+// "bc", then "c1" into C.
+func lineWaitTimetable(cKind string) timetable.Timetable {
+	return timetable.Timetable{Trains: []timetable.Train{{
+		Number: "1",
+		Points: []timetable.Point{
+			{Stn: "A", Kind: timetable.KindStop, Pf: "1", Arr: 0, Dep: 10, MinDwell: 2},
+			{Stn: "B", Kind: timetable.KindPass, Pf: "1", Arr: 20, Dep: 20, Via: via("ab", 10, 20)},
+			{Stn: "C", Kind: cKind, Pf: "1", Arr: 32, Dep: 32,
+				Via:       []timetable.Via{{Track: "b1", In: 20, Out: 21}, {Track: "bc", In: 20.5, Out: 31}, {Track: "c1", In: 30, Out: 32}},
+				LineWaits: []timetable.LineWait{{Track: "bc", Name: "slBc0", For: "2", Since: 25, Until: 29, Min: 3}}},
+			{Stn: "D", Kind: timetable.KindStop, Pf: "1", Arr: 40, Dep: 45, MinDwell: 5, Via: via("cd", 32, 40)},
+		},
+	}}}
+}
+
+func TestRoundMovesALineWaitBack(t *testing.T) {
+	cfg := timetable.Config{RoundingMin: 1}
+	raw := lineWaitTimetable(timetable.KindStop)
+	raw.Trains[0].Points[2].Dep = 34
+	raw.Trains[0].Points[2].MinDwell = 2
+	ps := timetable.Round(raw, cfg).Trains[0].Points
+	a, b, c := ps[0], ps[1], ps[2]
+	if a.Dep != 13 || b.Arr != 23 || c.Arr != 32 {
+		t.Errorf("dep A %v, pass B %v, arr C %v; want 13, 23, 32", a.Dep, b.Arr, c.Arr)
+	}
+	if c.Run != 9 || a.Dwell != 13 {
+		t.Errorf("run to C %v, dwell at A %v; want 9 (12 less the wait), 13", c.Run, a.Dwell)
+	}
+	if v := b.Via[0]; v.In != 13 || v.Out != 23 {
+		t.Errorf("way to B %+v, want moved on by 3", v)
+	}
+	want := []timetable.Via{{Track: "b1", In: 23, Out: 24}, {Track: "bc", In: 23.5, Out: 31}, {Track: "c1", In: 30, Out: 32}}
+	for n, v := range c.Via {
+		if v.Track != want[n].Track || v.In != want[n].In || v.Out != want[n].Out {
+			t.Errorf("way to C %d: %+v, want %+v", n, v, want[n])
+		}
+	}
+	if len(c.LineWaits) != 0 || len(a.WaitsAhead) != 1 || a.WaitsAhead[0].To != "C" || a.WaitsAhead[0].Min != 3 {
+		t.Errorf("C waits %+v, A waits ahead %+v; want the wait moved to A, to C", c.LineWaits, a.WaitsAhead)
+	}
+	if raw.Trains[0].Points[0].Dep != 10 || len(raw.Trains[0].Points[2].LineWaits) != 1 || raw.Trains[0].Points[1].Via[0].In != 10 {
+		t.Error("Round changed its input")
+	}
+
+}
+
+func TestRoundKeepsAPassWithALineWait(t *testing.T) {
+	cfg := timetable.Config{RoundingMin: 1}
+	ps := timetable.Round(lineWaitTimetable(timetable.KindPass), cfg).Trains[0].Points
+	for n, kind := range []string{timetable.KindStop, timetable.KindPass, timetable.KindPass, timetable.KindStop} {
+		if ps[n].Kind != kind || ps[n].Halt != nil {
+			t.Errorf("%s is a %s (halt %+v), want a %s", ps[n].Stn, ps[n].Kind, ps[n].Halt, kind)
+		}
+	}
+	if ps[0].Dep != 13 || ps[2].Arr != 32 || ps[3].Arr != 40 {
+		t.Errorf("dep A %v, pass C %v, arr D %v; want 13, 32, 40", ps[0].Dep, ps[2].Arr, ps[3].Arr)
+	}
+}
+
+func TestATimetableWithoutLineWaitsRoundsAsBefore(t *testing.T) {
+	// a timetable saved before line waits, as TestRoundKeepsMeetings has it
+	old := `{"rounding_min": 0, "trains": [
+	  {"number": "H", "name": "", "max_speed_kmph": 0, "points": [
+	    {"stn": "X", "kind": "stop", "pf": "1", "arr": 0, "dep": 10.05, "dwell": 10.05, "min_dwell": 10},
+	    {"stn": "Y", "kind": "pass", "pf": "2", "arr": 20.1, "dep": 20.1, "dwell": 0, "via": [{"track": "xy", "in": 10.1, "out": 20}]},
+	    {"stn": "Z", "kind": "stop", "pf": "1", "arr": 30.2, "dep": 32, "dwell": 1.8, "min_dwell": 1, "via": [{"track": "yz", "in": 20.1, "out": 30.1}]}]},
+	  {"number": "L", "name": "", "max_speed_kmph": 0, "points": [
+	    {"stn": "Z", "kind": "stop", "pf": "2", "arr": 0, "dep": 5, "dwell": 5, "min_dwell": 5},
+	    {"stn": "Y", "kind": "halt", "pf": "1", "arr": 15, "dep": 20.3, "dwell": 5.3, "halt": {"reason": "cross", "for": "H", "min": 5}, "via": [{"track": "yz", "in": 5.1, "out": 14.9}]},
+	    {"stn": "X", "kind": "stop", "pf": "2", "arr": 30.4, "dep": 31, "dwell": 0.6, "min_dwell": 0.5, "via": [{"track": "xy", "in": 20.4, "out": 30.3}]}]}]}`
+	path := t.TempDir() + "/old.json"
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tt, err := timetable.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := timetable.Config{RoundingMin: 1}
+	got, want := timetable.Round(tt, cfg), timetable.Round(meetingTimetable(), cfg)
+	for i := range want.Trains {
+		for k, p := range want.Trains[i].Points {
+			g := got.Trains[i].Points[k]
+			if g.Arr != p.Arr || g.Dep != p.Dep || g.Kind != p.Kind || len(g.WaitsAhead) != 0 {
+				t.Errorf("%s %s: %v-%v %s, want %v-%v %s", want.Trains[i].Number, p.Stn, g.Arr, g.Dep, g.Kind, p.Arr, p.Dep, p.Kind)
+			}
+		}
+	}
+	var sb strings.Builder
+	if err := timetable.WriteJSON(&sb, got); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(sb.String(), "line_wa") || strings.Contains(sb.String(), "waits_ahead") {
+		t.Error("a timetable without line waits writes them")
 	}
 }

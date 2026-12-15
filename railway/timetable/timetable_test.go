@@ -349,6 +349,38 @@ func TestSingleLineTimetableHolds(t *testing.T) {
 	}
 }
 
+func TestFromRunRecordsALineWait(t *testing.T) {
+	// precedence holds U1 at the signal on slVelPdkt0 until U2 has cleared
+	// PDKT platform 2: the hold is on the way to PDKT, where it stops
+	prio := irProfile(t)
+	cfg, err := timetable.LoadConfig(prio.Timetable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := run(t, worlds.BuildTpjKkdiSingleLineWorld(), prio, singleLineTrains()...)
+	tt := timetable.FromRun(s, cfg)
+	p := pointAt(t, tt, "U1", "PDKT")
+	if len(p.LineWaits) != 1 {
+		t.Fatalf("U1 at PDKT has line waits %+v, want one", p.LineWaits)
+	}
+	lw := p.LineWaits[0]
+	if lw.Name != "slVelPdkt0" || lw.For != "U2" || !slices.ContainsFunc(p.Via, func(v timetable.Via) bool { return v.Track == lw.Track }) {
+		t.Errorf("line wait %+v, want on slVelPdkt0 (a track of the way there) for U2", lw)
+	}
+	// less than the hold, much of which is braking and creeping, but more
+	// than the stop at the signal
+	if lw.Min <= 0.85 || lw.Min >= lw.Until-lw.Since {
+		t.Errorf("line wait cost %v min, want between the 0.85 stood and the %v held", lw.Min, lw.Until-lw.Since)
+	}
+	for _, tr := range tt.Trains {
+		for _, q := range tr.Points {
+			if len(q.LineWaits) > 0 && (tr.Number != "U1" || q.Stn != "PDKT") {
+				t.Errorf("%s at %s has line waits %+v", tr.Number, q.Stn, q.LineWaits)
+			}
+		}
+	}
+}
+
 // via is a track between two points, for a hand-made timetable.
 func via(track string, in, out float64) []timetable.Via {
 	return []timetable.Via{{Track: track, In: in, Out: out}}
