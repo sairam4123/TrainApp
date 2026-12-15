@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"trainapp/railway/ids"
 )
 
@@ -24,6 +25,8 @@ type GraphEdge struct {
 	// Lanes is how many schematic lanes the track moves going from From to To
 	// (positive is down). Only drawing uses it.
 	Lanes int
+
+	idx int // the edge's number in its graph, set by BuildCacheMap; see state
 }
 
 // SetLanes records how many lanes the track moves west to east. It panics if
@@ -59,6 +62,21 @@ type TrackGraph struct {
 	adjacency  map[ids.PointID][]*GraphEdge               // incident edges, sorted; built by BuildCacheMap
 	forbidden  map[ids.PointID]map[transitionKey]struct{} // track pairs that cannot be traversed through the point
 	cacheBuilt bool
+
+	// gen counts changes to the layout, so caches built from it (here and
+	// in World) can tell they are stale
+	gen uint64
+
+	reachMu sync.Mutex
+	reachTo map[ids.TrackID]map[positionKey]struct{} // see leadsTo; built on demand
+}
+
+// changed records a change to the layout: caches built from it are dropped.
+func (graph *TrackGraph) changed() {
+	graph.reachMu.Lock()
+	graph.gen++
+	graph.reachTo = nil
+	graph.reachMu.Unlock()
 }
 
 func (graph *TrackGraph) Init() {
@@ -153,6 +171,7 @@ func (graph *TrackGraph) AddTrack(fromPoint *TrackPoint, toPoint *TrackPoint, tr
 	graph.tracks[id] = track
 	graph.Edges[id] = edge
 	graph.cacheBuilt = false
+	graph.changed()
 	return edge
 }
 
@@ -195,7 +214,11 @@ func (graph *TrackGraph) BuildCacheMap() {
 	for _, edges := range graph.adjacency {
 		slices.SortFunc(edges, func(a, b *GraphEdge) int { return a.Track.Id.Compare(b.Track.Id) })
 	}
+	for i, trk := range graph.ListTracks() {
+		graph.Edges[trk.Id].idx = i
+	}
 	graph.cacheBuilt = true
+	graph.changed()
 }
 
 // transitionKey is an unordered pair of tracks.
@@ -216,6 +239,7 @@ func (graph *TrackGraph) forbidTransition(at *TrackPoint, a, b *GraphEdge) {
 		graph.forbidden[at.Id] = make(map[transitionKey]struct{})
 	}
 	graph.forbidden[at.Id][newTransitionKey(a, b)] = struct{}{}
+	graph.changed()
 }
 
 // TransitionAllowed reports whether a train can pass through `at` from edge
@@ -261,6 +285,7 @@ func (graph *TrackGraph) GenerateCandidatePathsVia(via *GraphEdge, fromTp *Track
 		points []*TrackPoint // points[0] is fromTp, points[i+1] is the end of edges[i]
 	}
 
+	leads := graph.leadsTo(graph.Edges[toTrack.Id])
 	queue := []partial{{points: []*TrackPoint{fromTp}}}
 	allPaths := make([]*Path, 0)
 
@@ -288,11 +313,63 @@ func (graph *TrackGraph) GenerateCandidatePathsVia(via *GraphEdge, fromTp *Track
 				allPaths = append(allPaths, &Path{InitPoint: fromTp, Edges: edges})
 				continue
 			}
+			if _, ok := leads[positionKey{at: nextPoint.Id, via: edge.Track.Id}]; !ok {
+				continue // no way on from here ever runs over toTrack
+			}
 			queue = append(queue, partial{edges: edges, points: append(slices.Clip(cur.points), nextPoint)})
 		}
 	}
 
 	return allPaths, nil
+}
+
+// leadsTo returns the positions from which a train can go on to run over
+// target, by any way the layout allows: never reversing onto the edge just
+// run nor making a forbidden transition, but perhaps passing a point twice.
+// A partial path standing anywhere else can never end on target, so
+// GenerateCandidatePathsVia drops it, which leaves its paths and their order
+// as they were. Each target's set is worked out once, by searching back from
+// it, and kept until the layout changes. Requires the cache to be built.
+func (graph *TrackGraph) leadsTo(target *GraphEdge) map[positionKey]struct{} {
+	graph.reachMu.Lock()
+	defer graph.reachMu.Unlock()
+	if set, ok := graph.reachTo[target.Track.Id]; ok {
+		return set
+	}
+	set := map[positionKey]struct{}{}
+	var queue []Position
+	add := func(at *TrackPoint, via *GraphEdge) {
+		k := positionKey{at: at.Id, via: via.Track.Id}
+		if _, ok := set[k]; !ok {
+			set[k] = struct{}{}
+			queue = append(queue, Position{At: at, Via: via})
+		}
+	}
+	// standing at an end of target, a train can run onto it over any edge
+	// it may pass from
+	for _, end := range []*TrackPoint{target.From, target.To} {
+		for _, e := range graph.adjacency[end.Id] {
+			if graph.TransitionAllowed(end, e, target) {
+				add(end, e)
+			}
+		}
+	}
+	// a train that can go on from having run pos.Via onto pos.At could get
+	// there from the far end of pos.Via, over any edge it may pass from
+	for head := 0; head < len(queue); head++ {
+		pos := queue[head]
+		from := pos.Via.Other(pos.At)
+		for _, e := range graph.adjacency[from.Id] {
+			if graph.TransitionAllowed(from, e, pos.Via) {
+				add(from, e)
+			}
+		}
+	}
+	if graph.reachTo == nil {
+		graph.reachTo = map[ids.TrackID]map[positionKey]struct{}{}
+	}
+	graph.reachTo[target.Track.Id] = set
+	return set
 }
 
 func (graph *TrackGraph) OtherEnd(track *TrackSegment, pointId ids.PointID) *TrackPoint {
@@ -340,14 +417,22 @@ func (graph *TrackGraph) Reach(starts []Position, isTarget, allow func(Step) boo
 	if !graph.cacheBuilt {
 		return nil, ErrCacheNotBuilt
 	}
-	seen := make(map[positionKey]struct{})
-	found := make(map[positionKey]struct{})
+	// positions reached over an edge are numbered (see state), so seen and
+	// found are bit sets; a start with no edge behind it is rare and kept
+	// apart
+	words := (2*len(graph.Edges) + 63) / 64
+	seen, found := make([]uint64, words), make([]uint64, words)
+	var seenAt []ids.PointID
 	var out []Position
 
 	queue := make([]Position, 0, len(starts))
 	for _, s := range starts {
-		if _, ok := seen[s.key()]; !ok {
-			seen[s.key()] = struct{}{}
+		if s.Via == nil {
+			if !slices.Contains(seenAt, s.At.Id) {
+				seenAt = append(seenAt, s.At.Id)
+				queue = append(queue, s)
+			}
+		} else if mark(seen, state(s.At, s.Via)) {
 			queue = append(queue, s)
 		}
 	}
@@ -363,18 +448,34 @@ func (graph *TrackGraph) Reach(starts []Position, isTarget, allow func(Step) boo
 			}
 			next := Position{At: step.To, Via: edge}
 			if isTarget(step) {
-				if _, ok := found[next.key()]; !ok {
-					found[next.key()] = struct{}{}
+				if mark(found, state(next.At, edge)) {
 					out = append(out, next)
 				}
 				continue
 			}
-			if _, ok := seen[next.key()]; ok {
-				continue
+			if mark(seen, state(next.At, edge)) {
+				queue = append(queue, next)
 			}
-			seen[next.key()] = struct{}{}
-			queue = append(queue, next)
 		}
 	}
 	return out, nil
+}
+
+// state numbers the position of a train that has run over via onto at: two
+// per edge, one for each end.
+func state(at *TrackPoint, via *GraphEdge) int {
+	if at.Id == via.To.Id {
+		return 2*via.idx + 1
+	}
+	return 2 * via.idx
+}
+
+// mark adds i to the bit set and reports whether it was new.
+func mark(set []uint64, i int) bool {
+	w, b := i/64, uint64(1)<<(i%64)
+	if set[w]&b != 0 {
+		return false
+	}
+	set[w] |= b
+	return true
 }

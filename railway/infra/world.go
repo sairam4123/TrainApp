@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"trainapp/railway/ids"
 	"trainapp/units"
 )
@@ -41,6 +42,11 @@ type World struct {
 	data       WorldData
 
 	finalized bool
+
+	// answers to questions about the layout, which never change while it
+	// does not; shared by every sim run on the world (see caches.go)
+	cacheMu sync.Mutex
+	cache   *worldCache
 }
 
 func (w *World) Init(data WorldData) {
@@ -59,6 +65,7 @@ func (w *World) Init(data WorldData) {
 // it once the world is built and before planning or interlocking with it. It
 // is safe to call again after adding more infrastructure.
 func (w *World) Finalize() error {
+	w.dropCaches()
 	w.TrackGraph.BuildCacheMap()
 
 	var errs []error
@@ -107,6 +114,7 @@ func (w *World) SwitchLength() units.Meters { return w.data.DefaultSwLength }
 func (w *World) AddSignal(sig *Signal) {
 	w.signals[sig.Id] = sig
 	w.finalized = false
+	w.dropCaches()
 }
 
 func (w *World) GetStation(code ids.StnCode) (*Station, bool) {
@@ -117,6 +125,7 @@ func (w *World) GetStation(code ids.StnCode) (*Station, bool) {
 func (w *World) AddStation(stn *Station) {
 	w.stations[stn.Code] = stn
 	w.finalized = false
+	w.dropCaches()
 }
 
 // ListStations returns every station, sorted by code.
@@ -181,6 +190,7 @@ func (w *World) newSwitchBlock(id string, managedEdges []*GraphEdge, defaultEdge
 		seq:          len(w.switchBlocks),
 	}
 	w.switchBlocks[swBlk.Id] = swBlk
+	w.dropCaches()
 
 	for _, edge := range managedEdges {
 		w.switchesOnTrack[edge.Track.Id] = append(w.switchesOnTrack[edge.Track.Id], swBlk)

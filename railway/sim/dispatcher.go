@@ -29,17 +29,10 @@ type Dispatcher struct {
 	waits    des.WaitList[ids.TrackID, ids.TrainID]
 
 	frontier  map[ids.TrainID]*interlocking.Route // latest route granted to each train
-	ranked    map[rankKey][]infra.RankedPath      // World.RankedPaths, which never changes
 	reviewing map[ids.TrainID]bool                // a review event is on its way
 	// wokenBy is, for a train whose latest route came after a wait, the
 	// train whose leaving a track let it through
 	wokenBy map[ids.TrainID]ids.TrainID
-}
-
-type rankKey struct {
-	from ids.PointID
-	via  ids.TrackID
-	to   ids.TrackID
 }
 
 func newDispatcher(s *Sim) *Dispatcher {
@@ -50,7 +43,6 @@ func newDispatcher(s *Sim) *Dispatcher {
 		prec:      s.prec,
 		requests:  map[ids.TrainID]*RouteRequest{},
 		frontier:  map[ids.TrainID]*interlocking.Route{},
-		ranked:    map[rankKey][]infra.RankedPath{},
 		reviewing: map[ids.TrainID]bool{},
 		wokenBy:   map[ids.TrainID]ids.TrainID{},
 	}
@@ -68,21 +60,13 @@ func (disp *Dispatcher) rank(id ids.TrainID) int {
 	return r
 }
 
-// rankedPaths is World.RankedPaths, remembered: the world does not change
-// during a run.
+// rankedPaths is World.RankedPaths, none on an error. The world remembers
+// them, so they are shared: they must not be changed.
 func (disp *Dispatcher) rankedPaths(from *infra.TrackPoint, via *infra.GraphEdge, to *infra.TrackSegment) []infra.RankedPath {
-	key := rankKey{from: from.Id, to: to.Id}
-	if via != nil {
-		key.via = via.Track.Id
-	}
-	if r, ok := disp.ranked[key]; ok {
-		return r
-	}
 	r, err := disp.world.RankedPaths(from, via, to)
 	if err != nil {
-		r = nil
+		return nil
 	}
-	disp.ranked[key] = r
 	return r
 }
 

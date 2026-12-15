@@ -78,7 +78,28 @@ type RankedPath struct {
 // paths first, then shortest first. Ordering is deterministic. via is the edge
 // the train is standing on (nil if it is entering the world); paths never
 // reverse onto it. Requires Finalize.
+//
+// The answer is worked out once and kept with the world, so the slice and its
+// paths are shared: callers must not change them.
 func (w *World) RankedPaths(from *TrackPoint, via *GraphEdge, to *TrackSegment) ([]RankedPath, error) {
+	if from == nil || to == nil || !w.TrackGraph.cacheBuilt {
+		return w.rankPaths(from, via, to) // reports the error
+	}
+	k := rankedKey{from: from.Id, to: to.Id}
+	if via != nil {
+		k.via = via.Track.Id
+	}
+	if r, ok := w.lookupRanked(k); ok {
+		return r, nil
+	}
+	r, err := w.rankPaths(from, via, to)
+	if err != nil {
+		return nil, err
+	}
+	return w.storeRanked(k, r), nil
+}
+
+func (w *World) rankPaths(from *TrackPoint, via *GraphEdge, to *TrackSegment) ([]RankedPath, error) {
 	paths, err := w.TrackGraph.GenerateCandidatePathsVia(via, from, to)
 	if err != nil {
 		return nil, err
@@ -153,12 +174,12 @@ func (w *World) VisitEnds(starts []Position, stops []Visit, blocked func(Step) b
 		atStation := func(s Step) bool { return at[s.Edge.Track.Id] }
 
 		correctOnly := func(s Step) bool { return w.RunsCorrectWay(s) }
-		static, err := w.TrackGraph.Reach(cur, atStation, correctOnly)
+		rightWay, err := w.reachesRightWay(cur, v, atStation, correctOnly)
 		if err != nil {
 			return nil, err
 		}
 		policy := correctOnly
-		if len(static) == 0 {
+		if !rightWay {
 			policy = nil // no correct way exists; wrong-direction running is the only option
 		}
 		allow := func(s Step) bool {
@@ -174,4 +195,28 @@ func (w *World) VisitEnds(starts []Position, stops []Visit, blocked func(Step) b
 		cur = next
 	}
 	return cur, nil
+}
+
+// reachesRightWay reports whether a train standing at any of starts can get to
+// the visit's station running the way the signals face, ignoring other
+// trains. That depends on the layout alone, so the answer for each start is
+// kept with the world; the station is reachable from the starts if it is from
+// any one of them.
+func (w *World) reachesRightWay(starts []Position, v Visit, atStation, correctOnly func(Step) bool) (bool, error) {
+	for _, s := range starts {
+		k := rightWayKey{start: s.key(), stn: v.Stn, call: v.Call}
+		ok, known := w.lookupRightWay(k)
+		if !known {
+			ends, err := w.TrackGraph.Reach([]Position{s}, atStation, correctOnly)
+			if err != nil {
+				return false, err
+			}
+			ok = len(ends) > 0
+			w.storeRightWay(k, ok)
+		}
+		if ok {
+			return true, nil
+		}
+	}
+	return false, nil
 }
