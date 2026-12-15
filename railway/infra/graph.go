@@ -60,6 +60,7 @@ type TrackGraph struct {
 	NeighborMap map[ids.PointID]map[ids.PointID]*TrackSegment
 
 	adjacency  map[ids.PointID][]*GraphEdge               // incident edges, sorted; built by BuildCacheMap
+	byIdx      []*GraphEdge                               // each edge at its number (GraphEdge.idx); built by BuildCacheMap
 	forbidden  map[ids.PointID]map[transitionKey]struct{} // track pairs that cannot be traversed through the point
 	cacheBuilt bool
 
@@ -214,8 +215,10 @@ func (graph *TrackGraph) BuildCacheMap() {
 	for _, edges := range graph.adjacency {
 		slices.SortFunc(edges, func(a, b *GraphEdge) int { return a.Track.Id.Compare(b.Track.Id) })
 	}
+	graph.byIdx = make([]*GraphEdge, 0, len(graph.tracks))
 	for i, trk := range graph.ListTracks() {
 		graph.Edges[trk.Id].idx = i
+		graph.byIdx = append(graph.byIdx, graph.Edges[trk.Id])
 	}
 	graph.cacheBuilt = true
 	graph.changed()

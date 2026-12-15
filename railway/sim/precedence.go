@@ -142,7 +142,9 @@ type precedence struct {
 	building           map[ids.TrainID]bool // projections being built, to stop cycles
 	plans              map[ids.StnCode]*stationPlan
 	planning           map[ids.StnCode]bool // plans being built, to stop cycles
-	conflicts          map[[2]*infra.TrackSegment]bool
+	// fixed by the layout, kept for the run (conflictset.go)
+	conflicts map[*infra.TrackSegment]infra.EdgeSet
+	edges     map[*infra.TrackSegment]*infra.GraphEdge
 
 	all     []*Decision          // every decision, in the order made
 	current map[string]*Decision // latest decision for each id
@@ -177,7 +179,8 @@ func newPrecedence(s *Sim, cfg *PrecedenceConfig) *precedence {
 		manual:    map[ids.TrainID][]manualHold{},
 		pinned:    map[pinKey]string{},
 		disabled:  map[ids.TrainID]bool{},
-		conflicts: map[[2]*infra.TrackSegment]bool{},
+		conflicts: map[*infra.TrackSegment]infra.EdgeSet{},
+		edges:     map[*infra.TrackSegment]*infra.GraphEdge{},
 	}
 	p.invalidate()
 	return p
@@ -214,27 +217,6 @@ func (p *precedence) higher(id ids.TrainID) []*ops.Train {
 // precedence makes its own decisions (not ManualPrecedence).
 func (p *precedence) trailing() bool {
 	return p.cfg.trailing() && !p.sim.ManualPrecedence
-}
-
-// tracksConflict reports whether two trains cannot use the tracks at once:
-// the same track, or two tracks of one switch block.
-func (p *precedence) tracksConflict(a, b *infra.TrackSegment) bool {
-	if a == b {
-		return true
-	}
-	key := [2]*infra.TrackSegment{a, b}
-	if a.Id.Compare(b.Id) > 0 {
-		key = [2]*infra.TrackSegment{b, a}
-	}
-	if c, ok := p.conflicts[key]; ok {
-		return c
-	}
-	w := p.sim.world
-	c := slices.ContainsFunc(w.SwitchBlocksOn(a), func(sb *infra.SwitchBlock) bool {
-		return slices.Contains(w.SwitchBlocksOn(b), sb)
-	})
-	p.conflicts[key] = c
-	return c
 }
 
 // conflict is a Conflict with what the dispatcher needs to hold for it.
@@ -367,14 +349,15 @@ func (p *precedence) refugeAt(v visit, h *projection) bool {
 	if !calls {
 		return !slices.ContainsFunc(h.slots, func(s slot) bool { return p.tracksConflict(s.track(), v.pf.Track) })
 	}
-	blocked := func(s infra.Step) bool { return p.tracksConflict(s.Edge.Track, v.pf.Track) }
-	return p.canReach(h.train, hv.stop+1, blocked)
+	return p.canReach(h.train, hv.stop+1, p.conflictSet(v.pf.Track))
 }
 
 // canReach reports whether the train can call at every stop up to and
 // including schedule index upTo (its last if upTo is -1 or out of range)
-// without using a step blocked rejects.
-func (p *precedence) canReach(t *ops.Train, upTo int, blocked func(infra.Step) bool) bool {
+// without stepping onto an edge in blocked. The answers are kept with the
+// safety check's (Dispatcher.visits): blocked is a set, so a repeat is the
+// same question.
+func (p *precedence) canReach(t *ops.Train, upTo int, blocked infra.EdgeSet) bool {
 	starts, next := p.sim.dispatcher.standing(t)
 	sched := t.Schedule()
 	if upTo < 0 || upTo >= len(sched) {
@@ -387,7 +370,7 @@ func (p *precedence) canReach(t *ops.Train, upTo int, blocked func(infra.Step) b
 	for _, sp := range sched[next : upTo+1] {
 		stops = append(stops, visitOf(sp))
 	}
-	ends, err := p.sim.world.VisitEnds(starts, stops, blocked)
+	ends, err := p.sim.dispatcher.visits.VisitEnds(p.sim.world, starts, stops, blocked)
 	return err == nil && len(ends) > 0
 }
 
@@ -597,7 +580,7 @@ func (p *precedence) enterHeld(req *RouteRequest, order []*infra.Platform, held 
 		if p.standable(req.Train.Schedule()[0], stn, pf, stay) != "" {
 			continue
 		}
-		blocked := func(st infra.Step) bool { return p.tracksConflict(st.Edge.Track, pf.Track) }
+		blocked := p.conflictSet(pf.Track)
 		if slices.ContainsFunc(held, func(d *Decision) bool {
 			return !p.canReach(s.trainCtrllers[d.For].train, d.milestone, blocked)
 		}) {
@@ -981,25 +964,28 @@ func callAt(tc *TrainController, stn *infra.Station) *ops.SchedulePoint {
 	return nil
 }
 
-// blockedBy rejects steps onto the train's tracks, or through a switch it has
-// locked the other way.
-func (p *precedence) blockedBy(id ids.TrainID) func(infra.Step) bool {
-	ilk := p.sim.ilk
-	held := map[ids.TrackID]bool{}
-	for _, trk := range ilk.Holdings(id) {
-		held[trk.Id] = true
-	}
-	return func(s infra.Step) bool {
-		if held[s.Edge.Track.Id] {
-			return true
+// blockedBy is the steps the train's tracks bar others from: onto a track it
+// holds, or onto a track of a switch block it has locked, other than the one
+// the block is set for.
+func (p *precedence) blockedBy(id ids.TrainID) infra.EdgeSet {
+	s := p.sim
+	g := s.world.TrackGraph
+	out := g.NewEdgeSet()
+	for _, trk := range s.ilk.Holdings(id) {
+		if e, ok := g.Edge(trk); ok {
+			out.Add(e)
 		}
-		for _, sb := range p.sim.world.SwitchBlocksOn(s.Edge.Track) {
-			if active, by := ilk.SwitchState(sb); by == id && active != s.Edge {
-				return true
+	}
+	for _, sb := range s.world.ListSwitchBlocks() {
+		if active, by := s.ilk.SwitchState(sb); by == id {
+			for _, e := range sb.ListManagedEdges() {
+				if e != active {
+					out.Add(e)
+				}
 			}
 		}
-		return false
 	}
+	return out
 }
 
 // waitsFor reports whether train from already waits, through holds, for

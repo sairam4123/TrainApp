@@ -33,6 +33,15 @@ type Dispatcher struct {
 	// wokenBy is, for a train whose latest route came after a wait, the
 	// train whose leaving a track let it through
 	wokenBy map[ids.TrainID]ids.TrainID
+
+	// answers the safety check has worked out (see safetymemo.go)
+	visits    infra.VisitMemo
+	checks    map[string]checkAnswer
+	checkKey  []byte
+	checkHits int
+	// checkMemoCheck, for tests, runs every check it already has an
+	// answer for again and panics if the answers differ
+	checkMemoCheck bool
 }
 
 func newDispatcher(s *Sim) *Dispatcher {

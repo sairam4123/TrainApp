@@ -49,7 +49,7 @@ type participant struct {
 	pos       []infra.Position // where it may stand once its granted route is run
 	remaining []infra.Visit    // stops still to call at from pos
 	next      int              // schedule index of remaining[0]
-	holds     map[ids.TrackID]bool
+	holds     infra.EdgeSet    // the tracks it holds
 }
 
 // stopAfter returns the index of the first stop the train still has to call
@@ -116,6 +116,7 @@ func (disp *Dispatcher) standingWith(t *ops.Train, r *interlocking.Route) ([]inf
 // granted to requester, in the order trains were added, plus the trains holds
 // wait for that have not entered yet. requester may be nil.
 func (disp *Dispatcher) participants(requester *TrainController, route *interlocking.Route, holds []holdConstraint) []participant {
+	g := disp.world.TrackGraph
 	needed := map[ids.TrainID]bool{}
 	for _, h := range holds {
 		needed[h.forTrain] = true
@@ -132,23 +133,28 @@ func (disp *Dispatcher) participants(requester *TrainController, route *interloc
 		if !inWorld && tc != requester && !(needed[t.ID()] && tc.phase == phaseOutside) {
 			continue
 		}
-		p := participant{train: t, holds: map[ids.TrackID]bool{}}
+		p := participant{train: t, holds: g.NewEdgeSet()}
 		p.pos, p.next = disp.standingWith(t, r)
 		if len(p.pos) == 0 {
 			continue // not placed yet and nothing granted: holds nothing, needs nothing yet
 		}
+		hold := func(trk *infra.TrackSegment) {
+			if e, ok := g.Edge(trk); ok {
+				p.holds.Add(e)
+			}
+		}
 		if disp.prec != nil {
 			for _, pos := range p.pos {
 				if pos.Via != nil {
-					p.holds[pos.Via.Track.Id] = true
+					p.holds.Add(pos.Via)
 				}
 			}
 			for _, trk := range disp.footprint(t, r) {
-				p.holds[trk.Id] = true
+				hold(trk)
 			}
 		} else {
 			for _, trk := range disp.ilk.Holdings(t.ID()) {
-				p.holds[trk.Id] = true
+				hold(trk)
 			}
 		}
 		for _, sp := range t.Schedule()[p.next:] {
@@ -201,11 +207,9 @@ func (disp *Dispatcher) safe(requester *TrainController, route *interlocking.Rou
 		}
 	}
 
-	ck := &safetyCheck{disp: disp, parts: parts, after: after, mile: mile, budget: searchBudget}
-	root := ck.start()
-	ok := ck.solve(root)
-	finished := root.finished
-
+	ck := &safetyCheck{disp: disp, parts: parts, after: after, mile: mile, budget: searchBudget,
+		locks: disp.switchLocks(parts, index), scratch: disp.world.TrackGraph.NewEdgeSet()}
+	ok, finished := disp.checkMemo(ck, holds)
 	if ok {
 		return true, nil
 	}
@@ -230,6 +234,10 @@ type safetyCheck struct {
 	after  [][]int // trains each is held for
 	mile   []int   // stops each must move on by to be past those held for it
 	budget int
+	locks  []switchLock // the switches participants have locked
+	// scratch holds the tracks blocked to one train in one state, worked
+	// out afresh for each question (see blockedSet)
+	scratch infra.EdgeSet
 
 	// for the search of moves (see solve): the most moves still allowed
 	// from each state already looked at, and whether the current round
@@ -242,14 +250,14 @@ type safetyCheck struct {
 type checkState struct {
 	pos       [][]infra.Position
 	remaining [][]infra.Visit
-	holds     []map[ids.TrackID]bool
+	holds     []infra.EdgeSet
 	finished  []bool
 	advanced  []int // stops each has moved on by
 }
 
 func (ck *safetyCheck) start() *checkState {
 	n := len(ck.parts)
-	st := &checkState{pos: make([][]infra.Position, n), remaining: make([][]infra.Visit, n), holds: make([]map[ids.TrackID]bool, n), finished: make([]bool, n), advanced: make([]int, n)}
+	st := &checkState{pos: make([][]infra.Position, n), remaining: make([][]infra.Visit, n), holds: make([]infra.EdgeSet, n), finished: make([]bool, n), advanced: make([]int, n)}
 	for i, p := range ck.parts {
 		st.pos[i], st.remaining[i], st.holds[i] = p.pos, p.remaining, p.holds
 	}
@@ -274,40 +282,34 @@ func (ck *safetyCheck) held(st *checkState, i int) bool {
 	return slices.ContainsFunc(ck.after[i], func(j int) bool { return !ck.past(st, j) })
 }
 
-// blocked rejects steps train i cannot take: onto track another unfinished
-// train holds, or over a switch one has locked the other way.
-func (ck *safetyCheck) blocked(st *checkState, i int) func(infra.Step) bool {
-	disp := ck.disp
-	return func(s infra.Step) bool {
-		for j := range ck.parts {
-			if j != i && !st.finished[j] && st.holds[j][s.Edge.Track.Id] {
-				return true
-			}
+// blockedSet is the set of tracks train i cannot run onto: those another
+// unfinished train holds, and those a switch locked by one is set against.
+// Judged where it ends up, a train with precedence on keeps only the locks on
+// the track it stands on. The set is ck.scratch, so it holds only until the
+// next call.
+func (ck *safetyCheck) blockedSet(st *checkState, i int) infra.EdgeSet {
+	b := ck.scratch
+	b.Clear()
+	for j := range ck.parts {
+		if j != i && !st.finished[j] {
+			b.Or(st.holds[j])
 		}
-		for _, sb := range disp.world.SwitchBlocksOn(s.Edge.Track) {
-			active, lockedBy := disp.ilk.SwitchState(sb)
-			if lockedBy.IsZero() || active == s.Edge {
-				continue // free, or set for this very edge (the track check covers that)
-			}
-			for j, q := range ck.parts {
-				if j == i || st.finished[j] || q.train.ID() != lockedBy {
-					continue
-				}
-				// judged where it ends up, a train keeps only the locks on
-				// the track it stands on
-				if disp.prec != nil && !slices.ContainsFunc(sb.ListManagedEdges(), func(e *infra.GraphEdge) bool { return st.holds[j][e.Track.Id] }) {
-					continue
-				}
-				return true
-			}
-		}
-		return false
 	}
+	for _, l := range ck.locks {
+		if l.owner == i || st.finished[l.owner] {
+			continue
+		}
+		if ck.disp.prec != nil && !st.holds[l.owner].Intersects(l.managed) {
+			continue
+		}
+		b.Or(l.barred)
+	}
+	return b
 }
 
 // moveTo has train i move on by n stops to end: it stands there, holding
 // holds, and gives up what it held before.
-func (st *checkState) moveTo(i, n int, end infra.Position, holds map[ids.TrackID]bool) {
+func (st *checkState) moveTo(i, n int, end infra.Position, holds infra.EdgeSet) {
 	st.pos[i] = []infra.Position{end}
 	st.remaining[i] = st.remaining[i][n:]
 	st.holds[i] = holds
@@ -318,22 +320,24 @@ func (st *checkState) moveTo(i, n int, end infra.Position, holds map[ids.TrackID
 // moved it there: the track it ends on and, if it is longer than that track,
 // every track its tail could be on behind it. The check does not know which
 // way it came in, so it takes them all, which is only ever more cautious.
-func (ck *safetyCheck) standingHolds(t *ops.Train, end infra.Position) map[ids.TrackID]bool {
-	holds := map[ids.TrackID]bool{end.Via.Track.Id: true}
+func (ck *safetyCheck) standingHolds(t *ops.Train, end infra.Position) infra.EdgeSet {
+	g := ck.disp.world.TrackGraph
+	holds := g.NewEdgeSet()
+	holds.Add(end.Via)
 	if need := float64(t.Length - end.Via.Track.Length); need > 0 {
-		behind(ck.disp.world.TrackGraph, end.Via.Other(end.At), end.Via, need, holds)
+		behind(g, end.Via.Other(end.At), end.Via, need, holds)
 	}
 	return holds
 }
 
 // behind adds every track a train's tail could be on, need metres back from
 // point from, where it ran onto via.
-func behind(g *infra.TrackGraph, from *infra.TrackPoint, via *infra.GraphEdge, need float64, holds map[ids.TrackID]bool) {
+func behind(g *infra.TrackGraph, from *infra.TrackPoint, via *infra.GraphEdge, need float64, holds infra.EdgeSet) {
 	for _, e := range g.EdgesAt(from) {
-		if e == via || !g.TransitionAllowed(from, e, via) || holds[e.Track.Id] {
+		if e == via || !g.TransitionAllowed(from, e, via) || holds.Has(e) {
 			continue
 		}
-		holds[e.Track.Id] = true
+		holds.Add(e)
 		if rest := need - float64(e.Track.Length); rest > 0 {
 			behind(g, e.Other(from), e, rest, holds)
 		}
@@ -412,7 +416,7 @@ func (ck *safetyCheck) solve(st *checkState) bool {
 // finishAll marks finished every train that can call at all its remaining
 // stops, over and over, as each one finished frees its track for the rest.
 func (ck *safetyCheck) finishAll(st *checkState) {
-	world := ck.disp.world
+	disp := ck.disp
 	for progress := true; progress; {
 		progress = false
 		for i := range ck.parts {
@@ -420,7 +424,7 @@ func (ck *safetyCheck) finishAll(st *checkState) {
 				continue
 			}
 			if len(st.remaining[i]) > 0 {
-				ends, err := world.VisitEnds(st.pos[i], st.remaining[i], ck.blocked(st, i))
+				ends, err := disp.visits.VisitEnds(disp.world, st.pos[i], st.remaining[i], ck.blockedSet(st, i))
 				if err != nil || len(ends) == 0 {
 					continue
 				}
@@ -443,7 +447,7 @@ func (ck *safetyCheck) search(st *checkState, depth int) bool {
 		return false
 	}
 	ck.seen[key] = depth
-	world := ck.disp.world
+	disp := ck.disp
 	for i := range ck.parts {
 		if st.finished[i] || len(st.remaining[i]) == 0 || ck.held(st, i) {
 			continue
@@ -454,7 +458,7 @@ func (ck *safetyCheck) search(st *checkState, depth int) bool {
 		} else if len(st.remaining[i]) < 2 {
 			continue // one stop left: moving on is finishing
 		}
-		ends, err := world.VisitEnds(st.pos[i], st.remaining[i][:n], ck.blocked(st, i))
+		ends, err := disp.visits.VisitEnds(disp.world, st.pos[i], st.remaining[i][:n], ck.blockedSet(st, i))
 		if err != nil {
 			continue
 		}

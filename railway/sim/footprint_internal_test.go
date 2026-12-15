@@ -91,31 +91,29 @@ func TestStandingHoldsCoverALongTail(t *testing.T) {
 	ck := &safetyCheck{disp: &Dispatcher{world: w}}
 
 	fits := &ops.Train{Number: "F", Length: pf.Track.Length}
-	if h := ck.standingHolds(fits, end); len(h) != 1 || !h[pf.Track.Id] {
-		t.Errorf("a train as long as the track holds %v, want just the track", h)
+	if h := ck.standingHolds(fits, end); h.Len() != 1 || !h.Has(edge) {
+		t.Errorf("a train as long as the track holds %v, want just the track", w.TrackGraph.EdgesIn(h))
 	}
 
 	long := &ops.Train{Number: "L", Length: pf.Track.Length + 150}
 	h := ck.standingHolds(long, end)
-	if !h[pf.Track.Id] || len(h) < 2 {
-		t.Fatalf("a train 150 m longer than the track holds %v, want the track and what is behind it", h)
+	if !h.Has(edge) || h.Len() < 2 {
+		t.Fatalf("a train 150 m longer than the track holds %v, want the track and what is behind it", w.TrackGraph.EdgesIn(h))
 	}
 	// the tail is behind the platform track, where it came in (edge.From),
 	// never ahead of it
 	behindIt := false
-	for id := range h {
-		if id == pf.Track.Id {
+	for _, e := range w.TrackGraph.EdgesIn(h) {
+		if e == edge {
 			continue
 		}
-		trk, _ := w.TrackGraph.GetTrack(id)
-		e, _ := w.TrackGraph.Edge(trk)
 		if slices.Contains(w.TrackGraph.EdgesAt(edge.To), e) {
-			t.Errorf("holds %s, ahead of the platform track", trk)
+			t.Errorf("holds %s, ahead of the platform track", e.Track)
 		}
 		behindIt = behindIt || slices.Contains(w.TrackGraph.EdgesAt(edge.From), e)
 	}
 	if !behindIt {
-		t.Errorf("holds %v, none of them right behind the platform track", h)
+		t.Errorf("holds %v, none of them right behind the platform track", w.TrackGraph.EdgesIn(h))
 	}
 }
 
