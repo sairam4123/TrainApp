@@ -11,5 +11,3 @@ docs/
 *.ndjson
 
 scenarios/
-
-.DS_STORE
