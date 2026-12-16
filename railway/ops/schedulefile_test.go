@@ -88,6 +88,8 @@ func TestReadTrainsErrors(t *testing.T) {
 			{"stn": "B", "kind": "stop", "arr": 9, "dwell": 1},
 			{"stn": "C", "kind": "stop", "dwell": -1}`, []string{"point 1 (B): an arr without a dep", "point 2 (C): dwell must not be negative"}},
 		{"pass with dwell", `{"stn": "A", "kind": "stop", "arr": 0, "dwell": 1}, {"stn": "B", "kind": "pass", "dwell": 1}`, []string{"a pass takes only an arr"}},
+		{"pass reverses", `{"stn": "A", "kind": "stop", "arr": 0, "dwell": 1}, {"stn": "B", "kind": "pass", "reverse": true}, {"stn": "C", "kind": "stop", "dwell": 1}`, []string{"a pass cannot reverse"}},
+		{"last point reverses", `{"stn": "A", "kind": "stop", "arr": 0, "dwell": 1}, {"stn": "B", "kind": "stop", "dwell": 1, "reverse": true}`, []string{"first and last points cannot reverse"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			in := `{"trains": [{"number": "X", "max_speed_kmph": 100, "points": [` + c.points + `]}]}`
@@ -126,5 +128,36 @@ func TestEntryKmphRoundTrips(t *testing.T) {
 	}
 	if _, err := ops.ReadTrains(strings.NewReader(strings.Replace(src, `"entry_kmph": 45`, `"entry_kmph": -1`, 1))); err == nil {
 		t.Error("a negative entry_kmph accepted")
+	}
+}
+
+// A stop's reverse reads from the file and is written back; with a
+// reversal_min in its stock, the train stands at least that long there.
+func TestReverseRoundTrips(t *testing.T) {
+	src := `{"trains": [{"number": "1", "max_speed_kmph": 110, "stock": {"reversal_min": 15}, "points": [
+		{"stn": "A", "kind": "stop", "dwell": 5, "arr": 1},
+		{"stn": "B", "kind": "stop", "dwell": 2, "reverse": true},
+		{"stn": "C", "kind": "stop", "dwell": 5}]}]}`
+	trains, err := ops.ReadTrains(strings.NewReader(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := trains[0].Schedule()[1]
+	if !b.Reverse {
+		t.Fatal("B read without reverse")
+	}
+	if got := b.ExpDwellTime(10, 1); got != 2 {
+		t.Errorf("dwell before the stock is applied %v, want 2", got)
+	}
+	b.SetReversalMin(units.Min(*trains[0].Stock.ReversalMin))
+	if got := b.ExpDwellTime(10, 1); got != 15 {
+		t.Errorf("dwell %v, want the reversal_min 15", got)
+	}
+	var buf bytes.Buffer
+	if err := ops.WriteTrains(&buf, trains); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), `"reverse": true`) || !strings.Contains(buf.String(), `"reversal_min": 15`) {
+		t.Errorf("written without reverse or reversal_min:\n%s", buf.String())
 	}
 }

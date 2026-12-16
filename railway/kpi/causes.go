@@ -98,6 +98,13 @@ func (n sectionNames) name(from, to string) string {
 	return from + "–" + to
 }
 
+// formedTrain is a train formed from another's rake: the other's number,
+// and when it was due in at its first stop.
+type formedTrain struct {
+	from string
+	due  float64
+}
+
 // hold is a precedence hold on a train, from since to end.
 type hold struct {
 	kind, forTrain string
@@ -166,8 +173,11 @@ type attributor struct {
 	holds     map[string][]hold
 	late      map[string]float64 // each train's late entry, in minutes
 	slow      map[string]bool    // trains with a slow entry
-	minStop   units.Minutes
-	end       float64
+	// formed are the trains formed from another's rake: that train's
+	// number, and when the formed train was due in at its first stop
+	formed  map[string]formedTrain
+	minStop units.Minutes
+	end     float64
 }
 
 func newAttributor(s *sim.Sim, order []StationUse, disruptions []ops.Disruption, end float64) *attributor {
@@ -178,8 +188,14 @@ func newAttributor(s *sim.Sim, order []StationUse, disruptions []ops.Disruption,
 		holds:     holdsOf(s.Decisions(), end),
 		late:      map[string]float64{},
 		slow:      map[string]bool{},
+		formed:    map[string]formedTrain{},
 		minStop:   s.MinStop(),
 		end:       end,
+	}
+	for _, st := range s.Status() {
+		if from := s.FormedFrom(st.Train); from != "" {
+			a.formed[st.Train.Number] = formedTrain{from: from, due: st.Train.Schedule()[0].ArrTime}
+		}
 	}
 	for _, trk := range s.World().TrackGraph.ListTracks() {
 		a.trackName[trk.Id.String()] = trk.String()
@@ -219,7 +235,7 @@ func (a *attributor) platform(sp *ops.SchedulePoint) string {
 }
 
 // waitCause is the cause of a wait no hold covers.
-var waitCause = map[string]string{WaitEntry: CauseEntry, WaitSignal: CauseSignal, WaitStation: CauseStation}
+var waitCause = map[string]string{WaitEntry: CauseEntry, WaitSignal: CauseSignal, WaitStation: CauseStation, WaitRake: CauseRake}
 
 // pieces are the train's waits, cut where its holds cover them, and its
 // stands, in time order. points are the schedule points of the waits; each
@@ -235,7 +251,7 @@ func (a *attributor) pieces(t *ops.Train, ws []Wait, points []int, firstArrival 
 		switch w.Kind {
 		case WaitStation:
 			where, at, track = WhereStation, w.At, a.platform(sched[k])
-		case WaitEntry:
+		case WaitEntry, WaitRake:
 			track = ""
 		}
 		best := -1.0
@@ -329,8 +345,12 @@ func (a *attributor) losses(t *ops.Train, calls []Call, free *FreeRun, ps []piec
 			out = append(out, a.wayRunning(t, k, free, way, *c.ApproachMin)...)
 		}
 		arr := sp.ActArrTime
-		out = append(out, a.running(t.Number, k, Loss{Cause: CauseRunning, Kind: RunDwell, Where: WhereStation, At: stn, Track: a.platform(sp),
-			FromMin: arr, Min: *c.StationMin - atMin}))
+		dwell := Loss{Cause: CauseRunning, Kind: RunDwell, Where: WhereStation, At: stn, Track: a.platform(sp), FromMin: arr, Min: *c.StationMin - atMin}
+		if f, ok := a.formed[t.Number]; ok && k == 0 && dwell.Min > 0 {
+			// standing past its time at its first stop: the turnaround
+			dwell.Cause, dwell.Kind, dwell.For = CauseRake, "", f.from
+		}
+		out = append(out, a.running(t.Number, k, dwell))
 	}
 	out = slices.DeleteFunc(out, func(l Loss) bool { return l.Min > -1e-9 && l.Min < 1e-9 })
 	slices.SortStableFunc(out, func(x, y Loss) int { return cmp.Compare(x.FromMin, y.FromMin) })
@@ -453,6 +473,7 @@ func (a *attributor) splitOccupancy(u *Utilization, c *Collector, ps map[string]
 	}
 	type use struct {
 		running, standing float64 // not lost
+		layover           float64 // a formed train's, before it is due (see formedTrain)
 		lost              map[[2]string]float64
 		kind              string
 	}
@@ -469,6 +490,13 @@ func (a *attributor) splitOccupancy(u *Utilization, c *Collector, ps map[string]
 			keys = append(keys, k)
 		}
 		run, stand := travelEnd-enter, leave-travelEnd
+		if f, ok := a.formed[o.train]; ok {
+			// the rake standing between its two trains, before the one it
+			// forms is due: needed, as dwell
+			layover := overlap(enter, leave, enter, f.due)
+			u.layover += layover
+			stand -= layover
+		}
 		for _, p := range ps[o.train] {
 			if !lost(p.Cause) {
 				continue
@@ -494,6 +522,7 @@ func (a *attributor) splitOccupancy(u *Utilization, c *Collector, ps map[string]
 		for c, m := range u.lost {
 			split[c] += m
 		}
+		split[[2]string{CauseDwell, ""}] += u.layover
 		rest := u.running + u.standing
 		needed := rest
 		if fr, ok := free[k.train]; ok {

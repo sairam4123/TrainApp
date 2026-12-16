@@ -52,7 +52,9 @@ const (
 //	                      "enter": {"stn": "KKDI", "at": "00:55"}}}}
 //
 // enter is when a train that comes into the world without calling passes
-// the station it enters at, in place of the estimate (see extend).
+// the station it enters at, in place of the estimate (see extend). forms is
+// the train the rake forms at the end of its run, and forms_source where
+// that link comes from (see links).
 type trainList struct {
 	Trains map[string]trainInfo `json:"trains"`
 }
@@ -63,6 +65,8 @@ type trainInfo struct {
 	MaxSpeedKmph float64    `json:"max_speed_kmph"`
 	Stock        *ops.Stock `json:"stock,omitempty"`
 	Enter        *enterAt   `json:"enter,omitempty"`
+	Forms        string     `json:"forms,omitempty"`
+	FormsSource  string     `json:"forms_source,omitempty"`
 }
 
 type enterAt struct {
@@ -114,10 +118,56 @@ func convert(s *infra.Snapshot, sched realSchedule, list trainList, classes map[
 	if err := errors.Join(errs...); err != nil {
 		return nil, warnings, err
 	}
+	warnings = append(warnings, links(trains, list)...)
 	slices.SortStableFunc(trains, func(a, b ops.TrainSpec) int {
 		return cmp.Or(cmp.Compare(*a.Points[0].Arr, *b.Points[0].Arr), strings.Compare(a.Number, b.Number))
 	})
 	return trains, warnings, nil
+}
+
+// links sets each train's forms from the train list where the link falls
+// within the day: the train it forms is in the day too, starts at the
+// station the first ends at, and leaves after it arrives. A link across the
+// end of the day is left out, with a warning: the rake stands overnight in
+// a siding, so the first train leaves the world and the second enters it
+// (decision O-a in docs/trainapp/reversals/plan.md).
+func links(trains []ops.TrainSpec, list trainList) []string {
+	index := map[string]int{}
+	for i, t := range trains {
+		index[t.Number] = i
+	}
+	var warnings []string
+	formedBy := map[string]string{}
+	for i := range trains {
+		a := &trains[i]
+		to := list.Trains[a.Number].Forms
+		if to == "" {
+			continue
+		}
+		if other, ok := formedBy[to]; ok {
+			warnings = append(warnings, fmt.Sprintf("%s: forms %s, which %s forms already: left out", a.Number, to, other))
+			continue
+		}
+		j, ok := index[to]
+		if !ok {
+			warnings = append(warnings, fmt.Sprintf("%s: forms %s, which is not in the day: left out", a.Number, to))
+			continue
+		}
+		b := trains[j]
+		last, first := a.Points[len(a.Points)-1], b.Points[0]
+		switch {
+		case last.Stn != first.Stn:
+			warnings = append(warnings, fmt.Sprintf("%s: forms %s, but ends at %s and %s starts at %s: left out", a.Number, to, last.Stn, to, first.Stn))
+		case last.Kind != ops.SpStop || first.Kind != ops.SpStop:
+			warnings = append(warnings, fmt.Sprintf("%s: forms %s at %s, but does not stop there: left out", a.Number, to, last.Stn))
+		case *last.Arr > *first.Dep:
+			warnings = append(warnings, fmt.Sprintf("%s: forms %s at %s overnight (in %s, out %s): left out", a.Number, to, last.Stn, clock(*last.Arr), clock(*first.Dep)))
+		default:
+			a.Forms = to
+			formedBy[to] = a.Number
+		}
+	}
+	return warnings
 }
 
 // stop is a call with its times in minutes, unwrapped across midnight.
@@ -140,14 +190,21 @@ func convertTrain(s *infra.Snapshot, number string, calls []call, info trainInfo
 	for i, st := range stops {
 		listed[i] = st.Code
 	}
-	route, err := routeThrough(s, listed)
+	route, turns, err := routeTurning(s, listed)
 	if err != nil {
 		return t, nil, err
 	}
-	ext, warnings, err := extend(s, number, route.Stations, stops, info.Enter)
+	var warnings []string
+	turnsAt := map[string]bool{}
+	for i := range turns {
+		turnsAt[listed[i]] = true
+		warnings = append(warnings, fmt.Sprintf("%s: turns back at %s: reverses there", number, listed[i]))
+	}
+	ext, more, err := extend(s, number, route.Stations, stops, info.Enter)
 	if err != nil {
 		return t, nil, err
 	}
+	warnings = append(warnings, more...)
 
 	at := map[string]stop{}
 	for _, st := range stops {
@@ -157,7 +214,7 @@ func convertTrain(s *infra.Snapshot, number string, calls []call, info trainInfo
 		st, ok := at[stn]
 		switch {
 		case ok:
-			t.Points = append(t.Points, ops.PointSpec{Stn: stn, Kind: ops.SpStop, Pf: st.Pf, Arr: ptr(st.arr), Dep: ptr(st.dep)})
+			t.Points = append(t.Points, ops.PointSpec{Stn: stn, Kind: ops.SpStop, Pf: st.Pf, Arr: ptr(st.arr), Dep: ptr(st.dep), Reverse: turnsAt[stn]})
 		case i == 0:
 			t.Points = append(t.Points, ops.PointSpec{Stn: stn, Kind: ops.SpPass, Arr: ptr(ext.entry)})
 		default:
@@ -275,6 +332,33 @@ func routeThrough(s *infra.Snapshot, listed []string) (edit.Route, error) {
 		}
 	}
 	return edit.Route{}, fmt.Errorf("no way from %s to %s passes %s in that order", first, last, strings.Join(listed, " "))
+}
+
+// routeTurning is routeThrough, or where no way passes the stations in
+// order without reversing, a way that turns back at some of the calls
+// between (decision I-b): the shortest way to the first such call, then on
+// from there. turns are the indexes in listed of the calls it reverses at.
+func routeTurning(s *infra.Snapshot, listed []string) (edit.Route, map[int]bool, error) {
+	r, err := routeThrough(s, listed)
+	if err == nil {
+		return r, nil, nil
+	}
+	for i := 1; i < len(listed)-1; i++ {
+		r1, err1 := routeThrough(s, listed[:i+1])
+		if err1 != nil {
+			continue
+		}
+		r2, turns2, err2 := routeTurning(s, listed[i:])
+		if err2 != nil {
+			continue
+		}
+		turns := map[int]bool{i: true}
+		for j := range turns2 {
+			turns[i+j] = true
+		}
+		return edit.Route{Stations: append(slices.Clone(r1.Stations), r2.Stations[1:]...), M: r1.M + r2.M}, turns, nil
+	}
+	return edit.Route{}, nil, err
 }
 
 // inOrder reports whether every one of want is in stations, in order.

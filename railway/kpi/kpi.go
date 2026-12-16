@@ -77,6 +77,7 @@ const (
 
 	WaitEntry   = report.WaitEntry
 	WaitSignal  = report.WaitSignal
+	WaitRake    = report.WaitRake
 	WaitStation = report.WaitStation
 )
 
@@ -88,6 +89,7 @@ const (
 	CauseStation    = report.CauseStation
 	CauseEntry      = report.CauseEntry
 	CauseRunning    = report.CauseRunning
+	CauseRake       = report.CauseRake
 	CauseFree       = report.CauseFree
 	CauseDwell      = report.CauseDwell
 	CauseSlower     = report.CauseSlower
@@ -234,7 +236,7 @@ func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
 		} else {
 			r.Unfinished = append(r.Unfinished, t.Number)
 		}
-		ws, points := waits(t, s.MinStop(), c.arrivedAt(t.Number), end)
+		ws, points := waits(t, s.FormedFrom(t), s.MinStop(), c.arrivedAt(t.Number), end)
 		ps := attr.pieces(t, ws, points, c.arrivedAt(t.Number))
 		pieces[t.Number] = ps
 		tk.Waits = ws
@@ -310,7 +312,7 @@ func lateness(t *ops.Train) (float64, bool) {
 // stations past its dwell, and the schedule point each is on the way to or
 // at. firstArrival is when its first dwell began, -1 if unknown; open waits
 // end at end.
-func waits(t *ops.Train, minStop units.Minutes, firstArrival, end float64) ([]Wait, []int) {
+func waits(t *ops.Train, formedFrom string, minStop units.Minutes, firstArrival, end float64) ([]Wait, []int) {
 	var out []Wait
 	var points []int
 	k := 0
@@ -337,7 +339,11 @@ func waits(t *ops.Train, minStop units.Minutes, firstArrival, end float64) ([]Wa
 		if k == 0 {
 			// the entry is when the train got onto the line; it arrives once
 			// it has run the platform track
-			if sp.ArrTime >= 0 {
+			switch {
+			case formedFrom != "":
+				// formed from another's rake: it waited for that to come in
+				add(WaitRake, stn, formedFrom, sp.ArrTime, sp.ActArrTime)
+			case sp.ArrTime >= 0:
 				add(WaitEntry, stn, "", sp.ArrTime, sp.ActArrTime)
 			}
 			if firstArrival >= 0 {

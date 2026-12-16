@@ -24,6 +24,9 @@ import (
 // rolling stock in the profile (see Stock), and an "entry_kmph", the speed it
 // comes into the world at if slower than line speed.
 //
+// A train may give "forms", the number of the train its rake forms at the
+// end of its run (see CheckLinks).
+//
 // A stop gives either a dwell, and the train leaves once it has stood that
 // long, or an arr and a dep to keep to, with an optional min_dwell it stands
 // even when late. A pass may give an arr, the time it is due through;
@@ -48,6 +51,7 @@ type TrainSpec struct {
 	MaxSpeedKmph float64     `json:"max_speed_kmph"`
 	Stock        *Stock      `json:"stock,omitempty"`
 	EntryKmph    float64     `json:"entry_kmph,omitempty"`
+	Forms        string      `json:"forms,omitempty"`
 	Points       []PointSpec `json:"points"`
 }
 
@@ -60,6 +64,8 @@ type PointSpec struct {
 	Dep      *float64          `json:"dep,omitempty"`
 	Dwell    *float64          `json:"dwell,omitempty"`
 	MinDwell *float64          `json:"min_dwell,omitempty"`
+	// Reverse: the train changes ends here (SchedulePoint.Reverse).
+	Reverse bool `json:"reverse,omitempty"`
 }
 
 // LoadTrains reads the trains from a schedule file.
@@ -120,7 +126,65 @@ func ReadTrains(r io.Reader) ([]*Train, error) {
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
+	if err := CheckLinks(trains); err != nil {
+		return nil, err
+	}
 	return trains, nil
+}
+
+// CheckLinks checks the trains' rake links (Train.Forms): each names a train
+// among them, no train is formed by two, the train formed starts where the
+// other ends, both stop there, and no rake goes round in a circle.
+func CheckLinks(trains []*Train) error {
+	byNumber := map[string]*Train{}
+	for _, t := range trains {
+		byNumber[t.Number] = t
+	}
+	formedBy := map[string]string{}
+	var errs []error
+	for _, a := range trains {
+		if a.Forms == "" {
+			continue
+		}
+		b, ok := byNumber[a.Forms]
+		if !ok {
+			errs = append(errs, fmt.Errorf("train %s forms %s, which is not in the schedule", a.Number, a.Forms))
+			continue
+		}
+		if other, ok := formedBy[b.Number]; ok {
+			errs = append(errs, fmt.Errorf("train %s is formed by both %s and %s", b.Number, other, a.Number))
+			continue
+		}
+		formedBy[b.Number] = a.Number
+		if len(a.schedule) == 0 || len(b.schedule) == 0 {
+			continue // Validate reports it
+		}
+		last, first := a.schedule[len(a.schedule)-1], b.schedule[0]
+		switch {
+		case last.StnCode != first.StnCode:
+			errs = append(errs, fmt.Errorf("train %s forms %s, but ends at %s and %s starts at %s", a.Number, b.Number, last.StnCode, b.Number, first.StnCode))
+		case last.IsPass() || first.IsPass():
+			errs = append(errs, fmt.Errorf("train %s forms %s at %s: both must stop there", a.Number, b.Number, last.StnCode))
+		}
+	}
+	for _, a := range trains {
+		seen := map[string]bool{a.Number: true}
+		for t := a; t.Forms != ""; {
+			next, ok := byNumber[t.Forms]
+			if !ok {
+				break
+			}
+			if seen[next.Number] {
+				if next == a {
+					errs = append(errs, fmt.Errorf("train %s: its rake links go round in a circle", a.Number))
+				}
+				break
+			}
+			seen[next.Number] = true
+			t = next
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Train makes the spec a train, reporting everything wrong with it.
@@ -128,6 +192,7 @@ func (spec TrainSpec) Train() (*Train, error) {
 	t := &Train{
 		Number: spec.Number, Name: spec.Name, Class: spec.Class, Priority: spec.Priority,
 		MaxSpeed: units.KMPH(spec.MaxSpeedKmph), Stock: spec.Stock, EntrySpeed: units.KMPH(spec.EntryKmph),
+		Forms: spec.Forms,
 	}
 	var errs []error
 	if spec.EntryKmph < 0 {
@@ -175,8 +240,20 @@ func (p PointSpec) Point(first bool) (*SchedulePoint, error) {
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
-	stn := ids.StnCode(p.Stn)
+	sp, err := p.point(ids.StnCode(p.Stn), first)
+	if err != nil {
+		return nil, err
+	}
+	if p.Reverse {
+		if sp.IsPass() {
+			return nil, errors.New("a pass cannot reverse")
+		}
+		sp.Reverse = true
+	}
+	return sp, nil
+}
 
+func (p PointSpec) point(stn ids.StnCode, first bool) (*SchedulePoint, error) {
 	switch p.Kind {
 	case SpPass:
 		if p.Dep != nil || p.Dwell != nil || p.MinDwell != nil {
@@ -243,10 +320,10 @@ func WriteSchedule(w io.Writer, file ScheduleFile) error {
 func SpecOf(t *Train) (TrainSpec, error) {
 	spec := TrainSpec{
 		Number: t.Number, Name: t.Name, Class: t.Class, Priority: t.Priority,
-		MaxSpeedKmph: t.MaxSpeed.InKMPH(), Stock: t.Stock, EntryKmph: t.EntrySpeed.InKMPH(), Points: []PointSpec{},
+		MaxSpeedKmph: t.MaxSpeed.InKMPH(), Stock: t.Stock, EntryKmph: t.EntrySpeed.InKMPH(), Forms: t.Forms, Points: []PointSpec{},
 	}
 	for _, sp := range t.schedule {
-		p := PointSpec{Stn: string(sp.StnCode), Pf: sp.SpPfNo, Kind: SpStop}
+		p := PointSpec{Stn: string(sp.StnCode), Pf: sp.SpPfNo, Kind: SpStop, Reverse: sp.Reverse}
 		switch sp.kind {
 		case SpPass:
 			p.Kind, p.Arr = SpPass, timeOf(sp.ArrTime)

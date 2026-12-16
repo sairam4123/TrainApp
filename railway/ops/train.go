@@ -36,6 +36,12 @@ type Train struct {
 	Accel  units.MetersPerMin2
 	Brake  units.MetersPerMin2
 
+	// Forms is the number of the train this one's rake forms at the end of
+	// its run, "" for none: it stays on its last platform, changes ends, and
+	// leaves as that train (see CheckLinks). The sim links the two when it
+	// runs both.
+	Forms string
+
 	// EntrySpeed is how fast the train comes into the world, if slower than
 	// line speed (its schedule's entry_kmph); 0 for line speed. See
 	// EntersAt.
@@ -77,6 +83,18 @@ func (t *Train) Validate() error {
 	} else if t.schedule[0].ArrTime < 0 {
 		errs = append(errs, fmt.Errorf("train %s: first schedule point has no entry time, use SetEntryTime", t.Number))
 	}
+	if t.Forms != "" && t.Forms == t.Number {
+		errs = append(errs, fmt.Errorf("train %s: forms itself", t.Number))
+	}
+	for k, sp := range t.schedule {
+		switch {
+		case !sp.Reverse:
+		case sp.IsPass():
+			errs = append(errs, fmt.Errorf("train %s: %s: a pass cannot reverse", t.Number, sp.StnCode))
+		case k == 0 || k == len(t.schedule)-1:
+			errs = append(errs, fmt.Errorf("train %s: %s: the first and last points cannot reverse", t.Number, sp.StnCode))
+		}
+	}
 	return errors.Join(errs...)
 }
 
@@ -88,7 +106,7 @@ func (t *Train) Schedule() []*SchedulePoint {
 // sim: the same schedule and any disruptions on it, with nothing run yet.
 func (t *Train) Clone() *Train {
 	c := &Train{Name: t.Name, Number: t.Number, MaxSpeed: t.MaxSpeed, Class: t.Class, Priority: t.Priority,
-		Stock: t.Stock, Length: t.Length, Accel: t.Accel, Brake: t.Brake, EntrySpeed: t.EntrySpeed, slowEntry: t.slowEntry}
+		Stock: t.Stock, Length: t.Length, Accel: t.Accel, Brake: t.Brake, EntrySpeed: t.EntrySpeed, slowEntry: t.slowEntry, Forms: t.Forms}
 	for _, sp := range t.schedule {
 		cp := *sp
 		cp.ActArrTime, cp.ActDeptTime, cp.ActPfNo = -1, -1, ""
@@ -197,26 +215,37 @@ func (t *Train) ClearMovement() {
 
 // CurrentTrack is the track the front of the train is on, nil if none.
 func (t *Train) CurrentTrack() *infra.TrackSegment {
-	if t.route == nil {
-		return nil
+	if e := t.CurrentEdge(); e != nil {
+		return e.Track
 	}
-	step, ok := t.route.Head()
-	if !ok {
-		return nil
-	}
-	return step.Edge.Track
+	return nil
 }
 
-// CurrentEdge is the edge the front of the train is on, nil if none.
+// CurrentEdge is the edge the front of the train is on, nil if none. That is
+// the head of its route, or, once it has reversed and set off on a route it
+// has not entered yet, the head of its body.
 func (t *Train) CurrentEdge() *infra.GraphEdge {
-	if t.route == nil {
-		return nil
-	}
-	step, ok := t.route.Head()
+	step, ok := t.HeadStep()
 	if !ok {
 		return nil
 	}
 	return step.Edge
+}
+
+// HeadStep is the step the front of the train is on, run the way it is
+// running: the head of its route, or, while its route is not entered yet
+// (once it has reversed, see Turn), the head of its body.
+func (t *Train) HeadStep() (infra.Step, bool) {
+	if t.route == nil {
+		return infra.Step{}, false
+	}
+	if step, ok := t.route.Head(); ok {
+		return step, true
+	}
+	if len(t.body) == 0 {
+		return infra.Step{}, false
+	}
+	return t.body[len(t.body)-1].Step, true
 }
 
 func (t *Train) String() string {

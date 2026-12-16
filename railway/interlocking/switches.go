@@ -64,3 +64,13 @@ func (sc *switchControl) release(edge *infra.GraphEdge, train ids.TrainID) {
 		}
 	}
 }
+
+// handOver passes the blocks on the edge that one train locked for it to
+// another.
+func (sc *switchControl) handOver(edge *infra.GraphEdge, from, to ids.TrainID) {
+	for _, sb := range sc.world.SwitchBlocksOn(edge.Track) {
+		if st := sc.state(sb); st.lockedBy == from && st.active == edge {
+			st.lockedBy = to
+		}
+	}
+}

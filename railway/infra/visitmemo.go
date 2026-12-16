@@ -1,7 +1,9 @@
 package infra
 
 import (
+	"encoding/binary"
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -44,10 +46,16 @@ func (m *VisitMemo) VisitEnds(w *World, starts []Position, stops []Visit, blocke
 	k = append(k, '|')
 	for _, v := range stops {
 		k = appendString(k, string(v.Stn))
+		var flags byte
 		if v.Call {
-			k = append(k, 1)
-		} else {
-			k = append(k, 0)
+			flags |= 1
+		}
+		if v.Reverse {
+			flags |= 2
+		}
+		k = append(k, flags)
+		if v.Reverse {
+			k = binary.LittleEndian.AppendUint64(k, math.Float64bits(float64(v.Length)))
 		}
 	}
 	k = append(k, '|')

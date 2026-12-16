@@ -95,6 +95,13 @@ type TrainController struct {
 	// passing is set once the train has asked for a section beyond its
 	// current stop, a pass, to run through it; it heads to the stop after
 	passing bool
+	// turned is set once the train has reversed at its stop, until it sets
+	// off again; turnedOn is the route it was turned onto (see turn)
+	turned   bool
+	turnedOn *interlocking.Route
+	// partway is set while the front runs the rest of the track it reversed
+	// on (setOff), until it enters the next
+	partway bool
 }
 
 func (tc *TrainController) fail(format string, args ...any) {
@@ -265,6 +272,9 @@ func (tc *TrainController) OnEvent(event ops.RailwayEvent, data any) {
 			stop.RecordArrival(sim.CurTime())
 		}
 		tc.recordPlatform(stop)
+		if stop.Reverse && !tc.turn() {
+			return
+		}
 		dwell := stop.ExpDwellTime(sim.CurTime(), sim.MinStop()) + stop.ExtraStand()
 		if stn, ok := sim.world.GetStation(stop.StnCode); ok {
 			_, extra := sim.overhang(train, stop, platformOf(stn, train.CurrentTrack()))
@@ -301,6 +311,10 @@ func (tc *TrainController) OnEvent(event ops.RailwayEvent, data any) {
 		}
 
 	case ops.ScheduleEnd:
+		if b := sim.waitingRake(train); b != nil {
+			tc.handOver(b)
+			return
+		}
 		stop, _ := train.CurrentStop()
 		stop.RecordDeparture(sim.CurTime()) // it leaves the world from its last stop
 		tc.cancelStep()
@@ -321,7 +335,7 @@ func (tc *TrainController) OnEvent(event ops.RailwayEvent, data any) {
 		// else needs to change
 		train.Priority = data.(priorityChange).to
 
-	case ops.TrackReleased, ops.WorldExited:
+	case ops.TrackReleased, ops.WorldExited, ops.TrainReversed, ops.TrainForms, ops.TrainFormed:
 		// logged only
 
 	default:
@@ -366,13 +380,66 @@ func (tc *TrainController) runOn() {
 	tc.begin(ma)
 }
 
+// turn has the train, just arrived at a stop where it reverses, change ends.
+// It stands wholly on its platform track (decision R-a in
+// docs/trainapp/reversals/plan.md): the interlocking hands that track to a
+// route that runs it the other way (Interlocking.Turn), the train faces back
+// along it, and the dispatcher plans from there.
+func (tc *TrainController) turn() bool {
+	t := tc.train
+	if body := t.Body(); len(body) != 1 {
+		tc.fail("cannot reverse at %s: the train is on %d tracks, not wholly on its platform track", t.CurrentTrack(), len(body))
+		return false
+	}
+	route, err := tc.sim.ilk.Turn(t.Route(), t.ID())
+	if err != nil {
+		tc.fail("%v", err)
+		return false
+	}
+	if !t.Turn(route) {
+		tc.fail("cannot reverse at %s", t.CurrentTrack())
+		return false
+	}
+	tc.turned, tc.turnedOn = true, route
+	tc.sim.dispatcher.turned(t.ID(), route)
+	tc.sim.ScheduleEventNext(ops.TrainReversed, t, t.ID())
+	return true
+}
+
+// setOff starts a train that has reversed on ma's route. Its front stands
+// where its rear was, short of the end of its platform track, so it runs the
+// rest of that track before it enters the route (at its TRACK_TRAVEL_END,
+// like any step of a route).
+func (tc *TrainController) setOff(ma *ops.MovementAuthority) {
+	train := tc.train
+	if err := train.Authorize(ma); err != nil {
+		tc.fail("%v", err)
+		return
+	}
+	tc.asked = false
+	body := train.Body()
+	tc.plan(units.Meters(train.Odometer()-body[len(body)-1].Start), 0)
+	tc.phase = phaseRunning
+	tc.entered, tc.atEnd, tc.partway = true, false, true
+	tc.anchor = tc.sim.CurTime()
+	tc.scheduleStep()
+}
+
 // begin starts the train on the route of a new authority: its front enters the
 // first edge, the unused rest of the previous route is given back, and the
 // rear leaves whatever it has cleared. Its curve carries on if it already
 // runs onto the route (granted on approach); otherwise it sets off from rest,
-// or comes into the world at its entry speed.
+// or comes into the world at its entry speed. A train that has reversed with
+// its front short of the end of its track sets off from there (setOff).
 func (tc *TrainController) begin(ma *ops.MovementAuthority) {
 	train := tc.train
+	if tc.turned {
+		tc.turned = false
+		if body := train.Body(); len(body) > 0 && body[len(body)-1].End() > train.Odometer() {
+			tc.setOff(ma)
+			return
+		}
+	}
 	old := train.Route()
 	entering := tc.phase == phaseOutside
 
@@ -469,7 +536,7 @@ func (tc *TrainController) advance() {
 // TRACK_ENTER, one hop from now, which schedules the step's events, but the
 // look-ahead may need these before then.
 func (tc *TrainController) headChanged() {
-	tc.entered, tc.atEnd = false, false
+	tc.entered, tc.atEnd, tc.partway = false, false, false
 	tc.since = tc.sim.CurTime() + des.MinDeltaTime
 	tc.edgeExit = tc.since + tc.curve.Time(tc.wayHead)
 }
@@ -479,7 +546,7 @@ func (tc *TrainController) headChanged() {
 func (tc *TrainController) ahead() []infra.Step {
 	t := tc.train
 	route := t.Route()
-	head, _ := route.Head()
+	head, _ := t.HeadStep()
 	steps := []infra.Step{head}
 	for i := route.Entered(); i < route.End(); i++ {
 		steps = append(steps, route.Step(i))
@@ -525,9 +592,11 @@ func (tc *TrainController) dynamic() bool {
 }
 
 // keys are the front's keys on its step (see Key), for a train that
-// accelerates or brakes, once it has set off along the step.
+// accelerates or brakes, once it has set off along the step; and for any
+// train that set off partway along it, having reversed (setOff), so its
+// front is drawn from where it stood.
 func (tc *TrainController) keys() []Key {
-	if !tc.dynamic() || !tc.entered || tc.wayHead >= len(tc.way) {
+	if !(tc.dynamic() || tc.partway) || !tc.entered || tc.wayHead >= len(tc.way) {
 		return nil
 	}
 	i := tc.wayHead

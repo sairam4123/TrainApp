@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"slices"
 	"trainapp/railway/infra"
 	"trainapp/railway/interlocking"
 	"trainapp/units"
@@ -91,6 +92,64 @@ func (t *Train) Rear() (Pointer, bool) {
 		}
 	}
 	return t.Head()
+}
+
+// Reverse changes the train's ends where it stands: its rear becomes its
+// front, and it faces back the way it came (FacingToward). The body keeps the
+// tracks from the rear's on, with their routes, each run the other way and
+// newest first now; the odometer reading stays as it is, so ClearPoint still
+// works. Route and authority are left for the caller. It reports false,
+// changing nothing, if the train occupies nothing or its rear is still
+// outside the world.
+func (t *Train) Reverse() bool {
+	rear, ok := t.Rear()
+	if !ok {
+		return false
+	}
+	k := slices.IndexFunc(t.body, func(b BodyStep) bool { return b.Step == rear.Step })
+	// the new front is as far along the rear's step, run the other way, as
+	// the old rear was short of its end
+	start := t.odo - float64(rear.Step.Edge.Track.Length-rear.Offset)
+	out := make([]BodyStep, len(t.body)-k)
+	for i := k; i < len(t.body); i++ {
+		b := t.body[i]
+		if i > k {
+			start -= float64(b.Step.Edge.Track.Length)
+		}
+		s := b.Step
+		out[len(t.body)-1-i] = BodyStep{Step: infra.Step{Edge: s.Edge, From: s.To, To: s.From}, Route: b.Route, Start: start}
+	}
+	t.body = out
+	t.FacingToward = out[len(out)-1].Step.To
+	return true
+}
+
+// Turn reverses a train standing wholly on one track (Reverse) and puts it on
+// route, which holds that track run the other way (Interlocking.Turn). It has
+// no authority until it is next granted one. It reports false, changing
+// nothing, if the train is on more than one track or its rear is still
+// outside the world.
+func (t *Train) Turn(route *interlocking.Route) bool {
+	if len(t.body) != 1 || !t.Reverse() {
+		return false
+	}
+	t.body[0].Route = route
+	t.route = route
+	t.ma = nil
+	return true
+}
+
+// FormOn puts a train not yet in the world on route, which holds one track
+// the train's rake stands on, run the way the train is to leave (see
+// Interlocking.Turn): its rear at the track's start, its front its length
+// along. It has no authority until it is first granted one.
+func (t *Train) FormOn(route *interlocking.Route) {
+	step := route.Step(0)
+	t.body = []BodyStep{{Step: step, Route: route, Start: 0}}
+	t.odo = float64(t.Length)
+	t.FacingToward = step.To
+	t.route = route
+	t.ma = nil
 }
 
 // clearBody forgets where the train is, e.g. when it leaves the world.

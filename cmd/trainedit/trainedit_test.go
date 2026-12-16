@@ -256,7 +256,7 @@ func TestOpenRepoScenarios(t *testing.T) {
 			t.Errorf("%s: no trains", sc.Name)
 		}
 		for _, tr := range m.s.sched.Trains {
-			if ps := checkTrain(m.s.world.S, tr); len(ps) > 0 {
+			if ps := append(checkTrain(m.s.world.S, tr), linkProblems(m.s.sched.Trains, tr)...); len(ps) > 0 {
 				t.Errorf("%s %s: %v", sc.Name, tr.Number, ps)
 			}
 		}
@@ -1374,5 +1374,59 @@ func TestNewScenarioPicksWorld(t *testing.T) {
 		if m.s.sc.Name != "on-"+strings.TrimSuffix(filepath.Base(c.world), ".json") {
 			t.Errorf("named %s", m.s.sc.Name)
 		}
+	}
+}
+
+// r turns a reversal at a stop on and off, the train list and its points
+// mark it, and a rake link (forms) is checked against the other trains.
+func TestReverseAndForms(t *testing.T) {
+	m := openModel(t, filepath.Join(copyScenarios(t), "jct-rev.json"))
+	press(m, "2")
+	i := slices.IndexFunc(m.s.sched.Trains, func(tr ops.TrainSpec) bool { return tr.Number == "P1" })
+	if i < 0 {
+		t.Fatal("no P1 in jct-rev")
+	}
+	m.sched.train = i
+	press(m, "tab")
+	k := slices.IndexFunc(m.s.sched.Trains[i].Points, func(p ops.PointSpec) bool { return p.Stn == "MID" })
+	m.sched.row = k
+	if !m.s.sched.Trains[i].Points[k].Reverse {
+		t.Fatal("P1 does not reverse at MID to start with")
+	}
+	if !strings.Contains(m.render(), "stop⇄") {
+		t.Error("the reversing stop is not marked")
+	}
+	press(m, "r")
+	if m.s.sched.Trains[i].Points[k].Reverse || !m.s.schedDirty {
+		t.Fatal("r did not turn the reversal off")
+	}
+	press(m, "r")
+	if !m.s.sched.Trains[i].Points[k].Reverse {
+		t.Fatal("r did not turn it back on")
+	}
+
+	trains := m.s.sched.Trains
+	a := &trains[i]
+	a.Forms = "NOPE"
+	if ps := linkProblems(trains, *a); len(ps) != 1 || !strings.Contains(ps[0].text, "not in the schedule") {
+		t.Errorf("forms an unknown train: %v", ps)
+	}
+	// a train from where P1 ends
+	last := a.Points[len(a.Points)-1].Stn
+	j := slices.IndexFunc(trains, func(tr ops.TrainSpec) bool { return tr.Number != a.Number && tr.Points[0].Stn == last })
+	k2 := slices.IndexFunc(trains, func(tr ops.TrainSpec) bool { return tr.Number != a.Number && tr.Points[0].Stn != last })
+	if j < 0 || k2 < 0 {
+		t.Fatalf("jct-rev has no train from %s, or none from elsewhere", last)
+	}
+	a.Forms = trains[j].Number
+	if ps := linkProblems(trains, *a); len(ps) != 0 {
+		t.Errorf("a good link: %v", ps)
+	}
+	if got := formedFrom(trains, trains[j]); got != a.Number {
+		t.Errorf("%s formed from %q, want %s", trains[j].Number, got, a.Number)
+	}
+	a.Forms = trains[k2].Number
+	if ps := linkProblems(trains, *a); len(ps) != 1 || !strings.Contains(ps[0].text, "starts at") {
+		t.Errorf("forms a train from elsewhere: %v", ps)
 	}
 }

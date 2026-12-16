@@ -177,6 +177,15 @@ func (disp *Dispatcher) served(id ids.TrainID, route *interlocking.Route, wokenB
 	}
 }
 
+// turned notes that the train has reversed onto route (TrainController.turn):
+// it now stands at that route's end, facing the other way.
+func (disp *Dispatcher) turned(id ids.TrainID, route *interlocking.Route) {
+	disp.frontier[id] = route
+	if disp.prec != nil {
+		disp.prec.invalidate()
+	}
+}
+
 // OnTrackReleased retries the requests waiting on the track, which train by
 // released, highest rank first (see rank), then longest-waiting. Each either gets
 // its route or waits again on whatever now blocks it.

@@ -41,13 +41,21 @@ func New(w io.Writer, s *sim.Sim) (*Recorder, error) {
 	}
 	world := vizproto.FromWorld(s.World())
 	for _, st := range s.Status() {
-		t := vizproto.Train{Number: st.Train.Number, Name: st.Train.Name, Class: st.Train.Class, LengthM: float64(st.Train.Length)}
+		t := vizproto.Train{Number: st.Train.Number, Name: st.Train.Name, Class: st.Train.Class, LengthM: float64(st.Train.Length),
+			FormedFrom: s.FormedFrom(st.Train)}
 		for _, sp := range st.Train.Schedule() {
 			t.Schedule = append(t.Schedule, vizproto.SchedulePoint{
-				Stn: sp.StnCode.String(), Kind: string(sp.Kind()), Pf: sp.SpPfNo, Arr: sp.ArrTime, Dep: sp.DeptTime,
+				Stn: sp.StnCode.String(), Kind: string(sp.Kind()), Pf: sp.SpPfNo, Arr: sp.ArrTime, Dep: sp.DeptTime, Reverse: sp.Reverse,
 			})
 		}
 		world.Trains = append(world.Trains, t)
+	}
+	for i := range world.Trains {
+		for j := range world.Trains {
+			if world.Trains[j].FormedFrom == world.Trains[i].Number {
+				world.Trains[i].Forms = world.Trains[j].Number
+			}
+		}
 	}
 	r := &Recorder{
 		sim:       s,
@@ -166,6 +174,24 @@ func (r *Recorder) diff(ev *des.Event[ops.RailwayEvent]) {
 		switch edge := train.CurrentEdge(); {
 		case edge == nil:
 			msg.Track, msg.From, msg.To, msg.TStart, msg.TEnd, msg.Keys = "", "", "", 0, 0, nil
+		case ev != nil && (ev.Type == ops.TrainReversed || ev.Type == ops.TrainFormed) && ev.TrainID == train.Number:
+			// it faces the other way, standing where its rear was: one key
+			// holds its front there
+			step, _ := train.HeadStep()
+			now := round(r.sim.CurTime())
+			msg.Track = edge.Track.Id.String()
+			msg.From, msg.To = step.From.Id.String(), step.To.Id.String()
+			msg.TStart, msg.TEnd = now, now
+			msg.Keys = []vizproto.Key{{T: now, Frac: standing(train)}}
+		case ev != nil && ev.Type == ops.TrainDeparted && ev.TrainID == train.Number && st.Keys != nil && train.Route().Entered() == 0:
+			// a reversed train setting off from where it stood, short of
+			// its track's end
+			step, _ := train.HeadStep()
+			msg.Track = edge.Track.Id.String()
+			msg.From, msg.To = step.From.Id.String(), step.To.Id.String()
+			msg.TStart = round(r.sim.CurTime())
+			msg.TEnd = round(st.EdgeExit)
+			msg.Keys = keys(st.Keys)
 		case ev != nil && ev.Type == ops.TrackEntered && ev.TrainID == train.Number:
 			step, _ := train.Route().Head()
 			msg.Track = edge.Track.Id.String()
@@ -191,6 +217,16 @@ func (r *Recorder) diff(ev *des.Event[ops.RailwayEvent]) {
 			r.write(&msg)
 		}
 	}
+}
+
+// standing is how far along its track the train's front stands, 0 to 1.
+func standing(t *ops.Train) float64 {
+	head, ok := t.Head()
+	if !ok || head.Step.Edge.Track.Length <= 0 {
+		return 1
+	}
+	f := float64(head.Offset) / float64(head.Step.Edge.Track.Length)
+	return math.Round(min(max(f, 0), 1)*1e4) / 1e4
 }
 
 // keys are the front's keys on its track, rounded as times are.

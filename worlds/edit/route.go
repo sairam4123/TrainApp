@@ -225,9 +225,10 @@ func (g *trackGraph) connected(a, b string) bool {
 
 // TrainPath is the points a train runs over: from its first station to its
 // last through each it names, over the platform it names there, the
-// shortest way between, never against a track's signals. A train never
-// reverses, so it runs east all along or west all along, whichever the
-// track allows.
+// shortest way between, never against a track's signals. Between the stops
+// it reverses at (PointSpec.Reverse) it runs east all along or west all
+// along, whichever the track allows; at each it leaves its platform track
+// back the way it came in.
 func TrainPath(s *infra.Snapshot, points []ops.PointSpec) ([]string, error) {
 	g := newRunGraph(s)
 	pfs := map[[2]string]infra.SnapshotTrack{} // station, platform no
@@ -240,6 +241,85 @@ func TrainPath(s *infra.Snapshot, points []ops.PointSpec) ([]string, error) {
 			pfs[[2]string{st.Code, pf.No}] = tracks[pf.Track]
 		}
 	}
+	// a reversal is on a platform track: where none is named, the first
+	// that works
+	for k, p := range points {
+		if !p.Reverse || p.Pf != "" || k == 0 || k == len(points)-1 {
+			continue
+		}
+		var firstErr error
+		for _, st := range s.Stations {
+			if st.Code != p.Stn {
+				continue
+			}
+			for _, pf := range st.Platforms {
+				try := slices.Clone(points)
+				try[k].Pf = pf.No
+				path, err := TrainPath(s, try)
+				if err == nil {
+					return path, nil
+				}
+				if firstErr == nil {
+					firstErr = err
+				}
+			}
+		}
+		if firstErr == nil {
+			firstErr = fmt.Errorf("%s: no platform track to reverse on", p.Stn)
+		}
+		return nil, firstErr
+	}
+	// the legs between reversals, each from the stop the last ends at
+	var legs [][]ops.PointSpec
+	start := 0
+	for k, p := range points {
+		if p.Reverse && k > 0 && k < len(points)-1 {
+			legs = append(legs, points[start:k+1])
+			start = k
+		}
+	}
+	legs = append(legs, points[start:])
+	path, err := g.oneWay(legs[0], pfs)
+	if err != nil {
+		return nil, err
+	}
+	for _, leg := range legs[1:] {
+		// it sets off on the platform track it stands on, back the way it came
+		n := len(path)
+		if n < 2 {
+			return nil, fmt.Errorf("%s: it does not stand on a platform track to reverse on", leg[0].Stn)
+		}
+		leg = slices.Clone(leg)
+		leg[0].Pf = ""
+		for key, t := range pfs {
+			if key[0] == leg[0].Stn && (t.From == path[n-2] && t.To == path[n-1] || t.To == path[n-2] && t.From == path[n-1]) {
+				leg[0].Pf = key[1]
+			}
+		}
+		if leg[0].Pf == "" {
+			return nil, fmt.Errorf("%s: it does not stand on a platform track to reverse on", leg[0].Stn)
+		}
+		var next []string
+		var errs []error
+		for _, east := range []bool{true, false} {
+			p, err := g.through(leg, pfs, east)
+			switch {
+			case err != nil:
+				errs = append(errs, err)
+			case len(p) >= 2 && p[0] == path[n-1] && p[1] == path[n-2]:
+				next = p
+			}
+		}
+		if next == nil {
+			return nil, fmt.Errorf("reversing at %s, it cannot run back to %s: %w", leg[0].Stn, leg[len(leg)-1].Stn, errors.Join(errs...))
+		}
+		path = append(path, next[1:]...) // back over the platform track, and on
+	}
+	return path, nil
+}
+
+// oneWay is TrainPath for points the train runs through without reversing.
+func (g *trackGraph) oneWay(points []ops.PointSpec, pfs map[[2]string]infra.SnapshotTrack) ([]string, error) {
 	errs := map[bool]error{}
 	for _, east := range []bool{true, false} {
 		path, err := g.through(points, pfs, east)

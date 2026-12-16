@@ -69,7 +69,7 @@
       "to_min": 1760.002,
       "blocks": {
         "tracks": 9,
-        "mean_occupancy": 0.07235362652676966,
+        "mean_occupancy": 0.07232184945953843,
         "min_occupancy": 0.03670489555680122,
         "max_occupancy": 0.10625900653469388,
         "mean_standing": 0.006652754224266497,
@@ -77,11 +77,11 @@
       },
       "platforms": {
         "tracks": 35,
-        "mean_occupancy": 0.020245857227102707,
+        "mean_occupancy": 0.023056239605292263,
         "min_occupancy": 0,
-        "max_occupancy": 0.12352976692061124,
-        "mean_standing": 0.016812361669287252,
-        "standing_min": 838.5165382557018
+        "max_occupancy": 0.22230628454988643,
+        "mean_standing": 0.019670522753501132,
+        "standing_min": 981.0673223308689
       },
       "stations": [
         {
@@ -135,14 +135,14 @@
         {
           "stn": "KRMG",
           "platforms": 3,
-          "occupancy": 0.013597545577242567,
-          "standing_min": 41.302740933994755
+          "occupancy": 0.013459834113029026,
+          "standing_min": 40.71402442448186
         },
         {
           "stn": "TPJ",
           "platforms": 9,
-          "occupancy": 0.026512557386888305,
-          "standing_min": 314.90515681342004
+          "occupancy": 0.037487726012363325,
+          "standing_min": 458.0446573981002
         }
       ],
       "tracks": [
@@ -1998,12 +1998,12 @@
           "stn": "KRMG",
           "pf": "2",
           "entries": 7,
-          "occupied_min": 45.54396962629568,
+          "occupied_min": 44.955253116782785,
           "running_min": 11.668875153081672,
-          "standing_min": 33.875094473214006,
-          "occupancy": 0.031960680439505736,
+          "standing_min": 33.28637796370111,
+          "occupancy": 0.03154754604686511,
           "running": 0.00818868431795205,
-          "standing": 0.023771996121553687,
+          "standing": 0.023358861728913063,
           "trains_per_hour": 0.2947368421052632,
           "split": [
             {
@@ -2012,7 +2012,7 @@
             },
             {
               "cause": "dwell",
-              "min": 26.86809447321417
+              "min": 26.27937796370128
             },
             {
               "cause": "station wait",
@@ -2162,18 +2162,18 @@
           "track": "slTpjKrmg0",
           "kind": "block",
           "entries": 16,
-          "occupied_min": 139.74164572855074,
-          "running_min": 125.16585999758894,
+          "occupied_min": 139.3341048413103,
+          "running_min": 124.75831911034851,
           "standing_min": 14.575785730961798,
-          "occupancy": 0.09806431279196542,
-          "running": 0.0878356912263782,
+          "occupancy": 0.09777831918688443,
+          "running": 0.0875496976212972,
           "standing": 0.010228621565587227,
           "trains_per_hour": 0.6736842105263158,
           "section": "KRMG–TPJ",
           "split": [
             {
               "cause": "free running",
-              "min": 139.74164572855074
+              "min": 139.3341048413103
             }
           ]
         },
@@ -2296,21 +2296,25 @@
           "stn": "TPJ",
           "pf": "5",
           "entries": 9,
-          "occupied_min": 176.029917861871,
-          "running_min": 10.723333333333471,
-          "standing_min": 165.30658452853754,
-          "occupancy": 0.12352976692061124,
-          "running": 0.007525146198830506,
-          "standing": 0.11600462072178074,
+          "occupied_min": 316.78645548358816,
+          "running_min": 8.340370370370465,
+          "standing_min": 308.4460851132177,
+          "occupancy": 0.22230628454988643,
+          "running": 0.005852891487979274,
+          "standing": 0.21645339306190714,
           "trains_per_hour": 0.37894736842105264,
           "split": [
             {
               "cause": "free running",
-              "min": 10.723333333333471
+              "min": 8.340370370370465
             },
             {
               "cause": "dwell",
-              "min": 165.30658452853754
+              "min": 307.68554749150064
+            },
+            {
+              "cause": "slower running",
+              "min": 0.7605376217170488
             }
           ]
         },
@@ -2319,17 +2323,17 @@
           "kind": "throat",
           "stn": "TPJ",
           "entries": 9,
-          "occupied_min": 10.00187331467032,
-          "running_min": 3.388460433049545,
-          "standing_min": 6.613412881620775,
-          "occupancy": 0.0070188584664353125,
-          "running": 0.002377866970561084,
-          "standing": 0.004640991495874228,
+          "occupied_min": 8.654465058532423,
+          "running_min": 2.518141481369071,
+          "standing_min": 6.136323577163353,
+          "occupancy": 0.0060733088130052095,
+          "running": 0.0017671168290309268,
+          "standing": 0.004306191983974282,
           "trains_per_hour": 0.37894736842105264,
           "split": [
             {
               "cause": "free running",
-              "min": 10.00187331467032
+              "min": 8.654465058532423
             }
           ]
         },
@@ -2601,17 +2605,17 @@
           "kind": "throat",
           "stn": "TPJ",
           "entries": 14,
-          "occupied_min": 18.612455435553557,
-          "running_min": 3.0530590660129633,
-          "standing_min": 15.559396369540593,
-          "occupancy": 0.01306137223547618,
-          "running": 0.0021424975901845355,
-          "standing": 0.010918874645291645,
+          "occupied_min": 18.116543766317477,
+          "running_min": 2.839479810972705,
+          "standing_min": 15.277063955344772,
+          "occupancy": 0.01271336404653858,
+          "running": 0.001992617411208916,
+          "standing": 0.010720746635329665,
           "trains_per_hour": 0.5894736842105264,
           "split": [
             {
               "cause": "free running",
-              "min": 18.612455435553557
+              "min": 18.116543766317477
             }
           ]
         },
@@ -3862,20 +3866,20 @@
         "calls": [
           {
             "stn": "TPJ",
-            "arr_min": 625.001,
+            "arr_min": 625,
             "dep_min": 630.002,
             "delay_min": 0,
-            "approach_min": 0,
-            "station_min": 0,
+            "approach_min": -0.0009999999999763531,
+            "station_min": 0.0009999999999763531,
             "late_min": 0.0019999999999527063
           },
           {
             "stn": "KRMG",
-            "arr_min": 640.3727156550532,
+            "arr_min": 640.6670739098097,
             "dep_min": 645.002,
-            "delay_min": 0,
-            "approach_min": 0,
-            "station_min": 0,
+            "delay_min": 0.2943582547565029,
+            "approach_min": 0.2943582547565029,
+            "station_min": -0.2943582547565029,
             "late_min": 0
           },
           {
@@ -3954,12 +3958,56 @@
         "losses": [
           {
             "cause": "running",
+            "kind": "section",
+            "where": "entry",
+            "at": "TPJ",
+            "from_min": 625,
+            "min": -0.0009999999999763531
+          },
+          {
+            "cause": "rake late",
+            "for": "56804",
+            "where": "station",
+            "at": "TPJ",
+            "track": "tpjPf5",
+            "from_min": 625,
+            "min": 0.0009999999999763531
+          },
+          {
+            "cause": "running",
+            "kind": "section",
+            "where": "section",
+            "at": "KRMG–TPJ",
+            "track": "tpjPf5E-tpjThE9",
+            "from_min": 630.002,
+            "min": 0.6049183258968469
+          },
+          {
+            "cause": "running",
+            "kind": "section",
+            "where": "section",
+            "at": "KRMG–TPJ",
+            "track": "tpjThE10-tpjThE9",
+            "from_min": 631.2015979147067,
+            "min": -0.10678962752012922
+          },
+          {
+            "cause": "running",
+            "kind": "section",
+            "where": "section",
+            "at": "KRMG–TPJ",
+            "track": "slTpjKrmg0",
+            "from_min": 631.340889997451,
+            "min": -0.2037704436202148
+          },
+          {
+            "cause": "running",
             "kind": "dwell",
             "where": "station",
             "at": "KRMG",
             "track": "krmgPf2",
-            "from_min": 640.3727156550532,
-            "min": -1.0009999999999764
+            "from_min": 640.6670739098097,
+            "min": -1.2953582547564793
           },
           {
             "cause": "station wait",
@@ -5052,20 +5100,20 @@
         "calls": [
           {
             "stn": "TPJ",
-            "arr_min": 1105.001,
+            "arr_min": 1105,
             "dep_min": 1110.002,
             "delay_min": 0,
-            "approach_min": 0,
-            "station_min": 0,
+            "approach_min": -0.0009999999999763531,
+            "station_min": 0.0009999999999763531,
             "late_min": 0.0019999999999527063
           },
           {
             "stn": "KRMG",
-            "arr_min": 1120.3727156550533,
+            "arr_min": 1120.6670739098097,
             "dep_min": 1126.002,
-            "delay_min": 0,
-            "approach_min": 0,
-            "station_min": 0,
+            "delay_min": 0.2943582547563892,
+            "approach_min": 0.2943582547563892,
+            "station_min": -0.2943582547563892,
             "late_min": 0
           },
           {
@@ -5144,12 +5192,56 @@
         "losses": [
           {
             "cause": "running",
+            "kind": "section",
+            "where": "entry",
+            "at": "TPJ",
+            "from_min": 1105,
+            "min": -0.0009999999999763531
+          },
+          {
+            "cause": "rake late",
+            "for": "56816",
+            "where": "station",
+            "at": "TPJ",
+            "track": "tpjPf5",
+            "from_min": 1105,
+            "min": 0.0009999999999763531
+          },
+          {
+            "cause": "running",
+            "kind": "section",
+            "where": "section",
+            "at": "KRMG–TPJ",
+            "track": "tpjPf5E-tpjThE9",
+            "from_min": 1110.002,
+            "min": 0.6049183258967332
+          },
+          {
+            "cause": "running",
+            "kind": "section",
+            "where": "section",
+            "at": "KRMG–TPJ",
+            "track": "tpjThE10-tpjThE9",
+            "from_min": 1111.2015979147066,
+            "min": -0.10678962752012922
+          },
+          {
+            "cause": "running",
+            "kind": "section",
+            "where": "section",
+            "at": "KRMG–TPJ",
+            "track": "slTpjKrmg0",
+            "from_min": 1111.3408899974509,
+            "min": -0.2037704436202148
+          },
+          {
+            "cause": "running",
             "kind": "dwell",
             "where": "station",
             "at": "KRMG",
             "track": "krmgPf2",
-            "from_min": 1120.3727156550533,
-            "min": -1.0009999999999764
+            "from_min": 1120.6670739098097,
+            "min": -1.2953582547563656
           },
           {
             "cause": "station wait",
@@ -6991,11 +7083,11 @@
             "share": 1
           }
         ],
-        "mean_min": 0.6317636523101591,
+        "mean_min": 0.6685584341547148,
         "worst": "56816",
         "worst_min": 6.385292821405187,
-        "approach_min": 0,
-        "station_min": 0,
+        "approach_min": 0.5887165095128921,
+        "station_min": -0.5887165095128921,
         "late_calls": 8,
         "late_punctual": [
           {
@@ -7040,8 +7132,8 @@
         "mean_min": 0.6317636523101555,
         "worst": "56816",
         "worst_min": 6.385292821405187,
-        "approach_min": -5.684341886080802e-14,
-        "station_min": -10.108218436962488,
+        "approach_min": -0.0020000000000095497,
+        "station_min": -10.106218436962536,
         "late_calls": 16,
         "late_punctual": [
           {
@@ -7120,7 +7212,7 @@
       {
         "track": "slTpjKrmg0",
         "trains": 16,
-        "gained_min": -5.684341886080802e-14,
+        "gained_min": -0.4075408872404864,
         "worst_min": 0
       }
     ],

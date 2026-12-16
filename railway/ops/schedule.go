@@ -20,6 +20,21 @@ type SchedulePoint struct {
 	// extraStand is a disruption: minutes the train stands here on top of
 	// what the schedule asks (see Disruption).
 	extraStand float64
+	// reversalMin is the least the train stands here to reverse, from its
+	// stock; see SetReversalMin.
+	reversalMin float64
+	// readyAt is the earliest the train may leave here: for the first point
+	// of a train its rake forms, when that rake has turned round (see
+	// SetReadyAt). 0 for none.
+	readyAt float64
+	// turnsRound is set on a train's last point when its rake forms another
+	// train there; see SetTurnsRound.
+	turnsRound bool
+
+	// Reverse is set when the train changes ends here: it arrives, and
+	// leaves back the way it came (Train.Reverse). Only a stop reverses,
+	// never a pass, nor the first or last point.
+	Reverse bool
 
 	StnCode ids.StnCode
 
@@ -128,6 +143,32 @@ func (s *SchedulePoint) AsHalt() *SchedulePoint {
 	return s
 }
 
+// SetReversalMin sets the least the train stands here when it reverses: its
+// stock's reversal_min. ExpDwellTime keeps to it, at a halt too.
+func (s *SchedulePoint) SetReversalMin(m units.Minutes) {
+	s.reversalMin = float64(m)
+}
+
+// SetReadyAt sets the earliest the train may leave here, at: for the first
+// point of a train formed from another's rake, the other's arrival plus its
+// turnaround time. ExpDwellTime keeps to it.
+func (s *SchedulePoint) SetReadyAt(at float64) {
+	s.readyAt = at
+}
+
+// SetTurnsRound marks the train's last point as where its rake turns round
+// to form another train (Train.Forms), or unmarks it. The sim sets it when
+// it runs both trains.
+func (s *SchedulePoint) SetTurnsRound(on bool) {
+	s.turnsRound = on
+}
+
+// Turns reports whether the train changes ends here: it reverses
+// (Reverse), or its rake turns round here to form another train.
+func (s *SchedulePoint) Turns() bool {
+	return s.Reverse || s.turnsRound
+}
+
 // ExtraStand is how many minutes a disruption makes the train stand here on
 // top of its dwell (see Disruption). The dwell itself, ExpDwellTime, leaves
 // it out, so nothing plans for it before the train has arrived.
@@ -170,13 +211,21 @@ func (s *SchedulePoint) Departed() bool {
 
 // ExpDwellTime is how long the train stands here if it arrives at curTime.
 // At a stop it stands at least minStop, however late it runs; a pass, or a
-// halt, is not a stop and is never held for it.
+// halt, is not a stop and is never held for it. A train that reverses here
+// stands at least its reversal time (SetReversalMin) as well, and none
+// leaves before it is ready (SetReadyAt).
 func (s *SchedulePoint) ExpDwellTime(curTime float64, minStop units.Minutes) units.Minutes {
 	switch s.kind {
 	case SpStop:
 		least := units.Min(max(s.DwellTime, 0))
 		if !s.halt {
 			least = max(least, minStop)
+		}
+		if s.Reverse {
+			least = max(least, units.Min(s.reversalMin))
+		}
+		if s.readyAt > curTime {
+			least = max(least, units.Min(s.readyAt-curTime))
 		}
 		if curTime > s.DeptTime {
 			// late: as short a stop as it may make
@@ -187,7 +236,14 @@ func (s *SchedulePoint) ExpDwellTime(curTime float64, minStop units.Minutes) uni
 	case SpPass:
 		return units.Min(des.MinDeltaTime)
 	case SpDwell:
-		return max(units.Min(s.DwellTime), minStop)
+		least := max(units.Min(s.DwellTime), minStop)
+		if s.Reverse {
+			least = max(least, units.Min(s.reversalMin))
+		}
+		if s.readyAt > curTime {
+			least = max(least, units.Min(s.readyAt-curTime))
+		}
+		return least
 	default:
 		return max(units.Min(1), minStop)
 	}

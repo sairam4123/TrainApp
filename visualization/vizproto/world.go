@@ -95,6 +95,10 @@ type Train struct {
 	// LengthM is the train's length in metres; 0 before version 5, or for a
 	// train with no length.
 	LengthM float64 `json:"length_m,omitempty"`
+	// Forms is the train its rake forms at the end of its run, FormedFrom
+	// the one whose rake forms it, in this run; empty before version 10.
+	Forms      string `json:"forms,omitempty"`
+	FormedFrom string `json:"formed_from,omitempty"`
 }
 
 // SchedulePoint is a station in a train's schedule as planned. Arr and Dep
@@ -105,6 +109,8 @@ type SchedulePoint struct {
 	Pf   string  `json:"pf,omitempty"`
 	Arr  float64 `json:"arr"`
 	Dep  float64 `json:"dep"`
+	// Reverse: the train changes ends here; false before version 10.
+	Reverse bool `json:"reverse,omitempty"`
 }
 
 // FromWorld describes a finalized world. Trains are left for the caller.

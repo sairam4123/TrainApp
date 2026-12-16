@@ -288,3 +288,44 @@ func TestParetoPct(t *testing.T) {
 		t.Errorf("report pareto_pct %g", r.ParetoPct)
 	}
 }
+
+// A train formed from a late train's rake is late for that: its losses
+// name the rake, and still add up to its delay; the rake standing between
+// the two trains is dwell, not slower running.
+func TestRakeLate(t *testing.T) {
+	turn := 10.0
+	a := slTrain("A", 20, 100, 1, "WST:1", "LPA:1!", "HLT:1!", "EST:1")
+	a.Forms = "B"
+	b := &ops.Train{Name: "TB", Number: "B", MaxSpeed: units.KMPH(100), Priority: 20, Stock: &ops.Stock{TurnaroundMin: &turn}}
+	b.AddSchedule(ops.NewArrDepPoint("EST", 35, 40, "1"))
+	b.AddSchedule(ops.NewPassPoint("HLT", -1, "1"))
+	b.AddSchedule(ops.NewPassPoint("LPA", -1, "1"))
+	b.AddSchedule(ops.NewStopPoint("WST", 2, "1"))
+	r := measureOn(t, singleLineWorld(), precedence(),
+		[]ops.Disruption{{Kind: ops.DisruptLateEntry, Train: "A", Min: 40}}, a, b)
+	checkSums(t, r)
+	for _, tk := range r.PerTrain {
+		if tk.Train != "B" {
+			continue
+		}
+		if tk.DelayMin == nil || *tk.DelayMin < 1 {
+			t.Fatalf("B not late behind its late rake: %+v", tk)
+		}
+		rake := 0.0
+		for _, l := range tk.Losses {
+			if l.Cause == kpi.CauseRake {
+				rake += l.Min
+				if l.For != "A" {
+					t.Errorf("rake loss for %q, want A", l.For)
+				}
+			}
+		}
+		// the rest is its running out from where it stood, against a free
+		// run that enters at speed
+		if rake < *tk.DelayMin-2 {
+			t.Errorf("%.2f of B's %.2f min put down to its rake: %+v", rake, *tk.DelayMin, tk.Losses)
+		}
+		return
+	}
+	t.Fatal("no B in the report")
+}

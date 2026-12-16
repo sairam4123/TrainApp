@@ -78,17 +78,29 @@ func (p *precedence) standable(sp *ops.SchedulePoint, stn *infra.Station, pf *in
 	return ""
 }
 
-// visitOf is the schedule point as a stop VisitEnds checks: a call if
-// passengers get on or off there.
-func visitOf(sp *ops.SchedulePoint) infra.Visit {
-	return infra.Visit{Stn: sp.StnCode, Call: passengers(sp)}
+// visitOf is train t's schedule point as a stop VisitEnds checks: a call if
+// passengers get on or off there, a reversal if it changes ends there.
+func visitOf(t *ops.Train, sp *ops.SchedulePoint) infra.Visit {
+	v := infra.Visit{Stn: sp.StnCode, Call: passengers(sp), Reverse: sp.Turns()}
+	if sp.Turns() {
+		v.Length = t.Length
+	}
+	return v
+}
+
+// turnable reports whether train t can make its call sp on pf: one where it
+// reverses, or where its rake turns round to form another train, needs the
+// whole train on the track (docs/trainapp/reversals, decision R-a). A nil sp
+// is unknown, and anything goes.
+func turnable(t *ops.Train, sp *ops.SchedulePoint, pf *infra.Platform) bool {
+	return sp == nil || !sp.Turns() || t.Length <= pf.Track.Length
 }
 
 // byFit orders the platforms best fit first for train t's call sp, keeping
 // their order within each fit, and leaves out those it cannot call at
 // (callable).
 func byFit(t *ops.Train, sp *ops.SchedulePoint, pfs []*infra.Platform) []*infra.Platform {
-	pfs = slices.DeleteFunc(slices.Clone(pfs), func(pf *infra.Platform) bool { return !callable(sp, pf) })
+	pfs = slices.DeleteFunc(slices.Clone(pfs), func(pf *infra.Platform) bool { return !callable(sp, pf) || !turnable(t, sp, pf) })
 	if t.Length <= 0 || sp == nil {
 		return pfs
 	}

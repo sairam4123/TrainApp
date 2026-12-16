@@ -135,7 +135,10 @@ type Train struct {
 	// EntryKmph is the speed the train comes into the world at, if slower
 	// than line speed (ops.Train.EntrySpeed).
 	EntryKmph float64 `json:"entry_kmph,omitempty"`
-	Points    []Point `json:"points"`
+	// Forms is the train its rake forms at the end of its run
+	// (ops.Train.Forms).
+	Forms  string  `json:"forms,omitempty"`
+	Points []Point `json:"points"`
 	// Warnings are what makes the timetable doubtful for this train: it
 	// could not enter on time, or did not finish.
 	Warnings []string `json:"warnings,omitempty"`
@@ -146,6 +149,8 @@ type Point struct {
 	Stn  string `json:"stn"`
 	Kind string `json:"kind"` // KindStop, KindPass or KindHalt
 	Pf   string `json:"pf,omitempty"`
+	// Reverse: the train changes ends here (ops.SchedulePoint.Reverse).
+	Reverse bool `json:"reverse,omitempty"`
 	// Arr at the first point is the entry, Dep at the last the exit.
 	Arr float64 `json:"arr"`
 	Dep float64 `json:"dep"`
@@ -216,11 +221,12 @@ func FromRun(s *sim.Sim, cfg Config) Timetable {
 		t := st.Train
 		tr := Train{
 			Number: t.Number, Name: t.Name, Class: t.Class, Priority: t.Priority,
-			MaxSpeedKmph: float64(t.MaxSpeed) * 60 / 1000, Stock: t.Stock, EntryKmph: t.EntrySpeed.InKMPH(),
+			MaxSpeedKmph: float64(t.MaxSpeed) * 60 / 1000, Stock: t.Stock, EntryKmph: t.EntrySpeed.InKMPH(), Forms: t.Forms,
 		}
+		formed := s.FormedFrom(t) != ""
 		sched := t.Schedule()
 		for k, sp := range sched {
-			p := Point{Stn: sp.StnCode.String(), Kind: KindStop, Pf: sp.ActPfNo, Arr: sp.ActArrTime, Dep: sp.ActDeptTime}
+			p := Point{Stn: sp.StnCode.String(), Kind: KindStop, Pf: sp.ActPfNo, Arr: sp.ActArrTime, Dep: sp.ActDeptTime, Reverse: sp.Reverse}
 			if p.Pf == "" {
 				p.Pf = sp.SpPfNo
 			}
@@ -247,7 +253,7 @@ func FromRun(s *sim.Sim, cfg Config) Timetable {
 				// when it could have left: its dwell from when it reached the
 				// end of the platform, which at entry is a run along it
 				due := sp.ActArrTime
-				if k == 0 {
+				if k == 0 && !formed {
 					due += entryRun(s.World(), t, sp)
 				}
 				due += max(float64(sp.ExpDwellTime(due, s.MinStop())), des.MinDeltaTime)
@@ -364,23 +370,31 @@ func (tt Timetable) TimedTrains() []*ops.Train {
 	for _, tr := range tt.Trains {
 		t := &ops.Train{
 			Number: tr.Number, Name: tr.Name, Class: tr.Class, Priority: tr.Priority,
-			MaxSpeed: units.KMPH(tr.MaxSpeedKmph), Stock: tr.Stock, EntrySpeed: units.KMPH(tr.EntryKmph),
+			MaxSpeed: units.KMPH(tr.MaxSpeedKmph), Stock: tr.Stock, EntrySpeed: units.KMPH(tr.EntryKmph), Forms: tr.Forms,
 		}
 		for _, p := range tr.Points {
 			if !p.Reached() || p.Dep < 0 {
 				break
 			}
+			var sp *ops.SchedulePoint
 			switch p.Kind {
 			case KindPass:
-				t.AddSchedule(ops.NewPassPoint(ids.StnCode(p.Stn), p.Arr, p.Pf))
+				sp = ops.NewPassPoint(ids.StnCode(p.Stn), p.Arr, p.Pf)
 			case KindHalt:
 				// a pass timed to stand: not a stop, so no minimum stop
-				t.AddSchedule(ops.NewArrDepPoint(ids.StnCode(p.Stn), p.Arr, p.Dep, p.Pf).WithMinDwell(p.MinDwell).AsHalt())
+				sp = ops.NewArrDepPoint(ids.StnCode(p.Stn), p.Arr, p.Dep, p.Pf).WithMinDwell(p.MinDwell).AsHalt()
 			default:
-				t.AddSchedule(ops.NewArrDepPoint(ids.StnCode(p.Stn), p.Arr, p.Dep, p.Pf).WithMinDwell(p.MinDwell))
+				sp = ops.NewArrDepPoint(ids.StnCode(p.Stn), p.Arr, p.Dep, p.Pf).WithMinDwell(p.MinDwell)
 			}
+			sp.Reverse = p.Reverse && p.Kind != KindPass
+			t.AddSchedule(sp)
 		}
-		if len(t.Schedule()) > 0 {
+		if n := len(t.Schedule()); n > 0 {
+			if last := t.Schedule()[n-1]; last.Reverse || n < len(tr.Points) {
+				// cut short: it cannot reverse at its end, nor its rake
+				// form another
+				last.Reverse, t.Forms = false, ""
+			}
 			out = append(out, t)
 		}
 	}

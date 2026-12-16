@@ -176,7 +176,7 @@ func (r *runTab) start(export bool) tea.Cmd {
 		return nil
 	}
 	for _, t := range r.m.s.sched.Trains {
-		if len(checkTrain(r.m.s.world.S, t)) > 0 && r.m.s.sc.Timetable == "" {
+		if len(checkTrain(r.m.s.world.S, t))+len(linkProblems(r.m.s.sched.Trains, t)) > 0 && r.m.s.sc.Timetable == "" {
 			r.m.fail("train " + t.Number + " has problems (Schedules tab)")
 			return nil
 		}

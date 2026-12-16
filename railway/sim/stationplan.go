@@ -238,7 +238,7 @@ func (p *precedence) rankCandidates(t *ops.Train, k int, stn *infra.Station, can
 	}
 	var ks []keyed
 	for _, c := range cands {
-		if !callable(t.Schedule()[k], c.pf) {
+		if !callable(t.Schedule()[k], c.pf) || !turnable(t, t.Schedule()[k], c.pf) {
 			continue
 		}
 		crossings, time := p.side(t, k, stn, c)
@@ -266,7 +266,11 @@ func (p *precedence) side(t *ops.Train, k int, stn *infra.Station, c candidate) 
 	if k+1 < len(sched) && len(c.steps) > 0 {
 		if next, ok := p.sim.world.GetStation(sched[k+1].StnCode); ok && next != stn {
 			best := math.Inf(1)
-			for _, onward := range p.candidates(t, endOf(c.steps[len(c.steps)-1]), next) {
+			from := endOf(c.steps[len(c.steps)-1])
+			if sched[k].Reverse {
+				from = from.Reversed() // it leaves by the end it came in at
+			}
+			for _, onward := range p.candidates(t, from, next) {
 				steps, line := stationPart(stn, onward.steps)
 				if tt := throatTime(stn, c.pf, steps); tt < best {
 					best, out, outLine = tt, steps, line
@@ -403,6 +407,9 @@ func (p *precedence) buildPlan(stn *infra.Station) *stationPlan {
 	}
 	var open []due
 	for i, t := range s.trains {
+		if s.trainCtrllers[t.ID()].phase == phaseOutside && s.formedFrom(t) != nil {
+			continue // stands where the train it is formed from does: see below
+		}
 		pr := p.project(t)
 		v, ok := pr.visitAt(stn)
 		if !ok || v.arr > end || v.dep < now {
@@ -410,6 +417,12 @@ func (p *precedence) buildPlan(stn *infra.Station) *stationPlan {
 		}
 		// the platform track stays taken after it leaves, until its rear is off
 		linger := pr.slots[v.slot].clear - pr.slots[v.slot].exit
+		if b := s.waitingRake(t); b != nil && v.stop == len(t.Schedule())-1 {
+			// its rake stays there as the train it forms, until that leaves
+			if bv, ok := p.project(b).visitOf(0); ok {
+				v.dep = max(v.dep, bv.dep)
+			}
+		}
 		a := &assignment{stop: v.stop, from: v.arr - hw, to: v.dep + linger + hw, stay: v.dep - v.arr}
 		pl.assign[t.ID()] = a
 		if v.committed && v.pf != nil {

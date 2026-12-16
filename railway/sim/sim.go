@@ -44,6 +44,11 @@ type Sim struct {
 	// check prevents, e.g. in a demo; a run with it may end in a deadlock.
 	NoDeadlockAvoidance bool
 
+	// rake links (rake.go): the train each train's rake forms, and the
+	// reverse; each train's turnaround time
+	forms, formedBy map[ids.TrainID]*ops.Train
+	turnaround      map[ids.TrainID]units.Minutes
+
 	delayBands  []DelayBand // Priorities.DelayBands, smallest OverMin first
 	log         *slog.Logger
 	initialized bool
@@ -100,6 +105,7 @@ func (s *Sim) Init() error {
 	if err := s.initStock(); err != nil {
 		return err
 	}
+	s.linkRakes()
 	if err := s.checkSchedules(); err != nil {
 		return err
 	}
@@ -125,6 +131,9 @@ func (s *Sim) Init() error {
 		s.trainCtrllers[train.ID()] = &TrainController{
 			sim:   s,
 			train: train,
+		}
+		if s.formedBy[train.ID()] != nil {
+			continue // formed from another's rake, not entering
 		}
 		first := train.Schedule()[0]
 		if _, err := s.des.Add(first.ArrTime-des.MinDeltaTime, ops.WorldEntered, train, train.Number); err != nil {
@@ -158,7 +167,7 @@ func (s *Sim) checkSchedules() error {
 				stn, ok := s.world.StationOfPlatform(step.Edge.Track)
 				return ok && stn != from && stn != to
 			}
-			ends, err := s.world.VisitEnds(starts, []infra.Visit{visitOf(sched[i])}, other)
+			ends, err := s.world.VisitEnds(starts, []infra.Visit{visitOf(t, sched[i])}, other)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("train %s: %w", t.Number, err))
 			} else if len(ends) == 0 {

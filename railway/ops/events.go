@@ -11,6 +11,11 @@ const (
 	TrainDwellEnd RailwayEvent = "TRAIN_DWELL_END"
 	TrainArrived  RailwayEvent = "TRAIN_ARRIVE"
 	TrainDeparted RailwayEvent = "TRAIN_DEPART"
+	TrainReversed RailwayEvent = "TRAIN_REVERSE" // changed ends at a stop
+	// TrainForms is a train's rake forming another train at its last stop,
+	// in its place; TrainFormed is the other train, formed (Train.Forms).
+	TrainForms  RailwayEvent = "TRAIN_FORMS"
+	TrainFormed RailwayEvent = "TRAIN_FORMED"
 
 	// TRK //
 	// TrackReserved  RailwayEvent = "TRACK_RESERVE"

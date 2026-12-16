@@ -298,28 +298,50 @@ func (p *precedence) buildProjection(t *ops.Train, notBefore, horizon float64) *
 			}
 		}
 		c := motion.Plan(t, motion.Way{Behind: trail, Steps: steps, From: off, Speed: v, Stop: stops})
+		turned := false
 		for i, st := range steps {
+			pos = endOf(st)
 			if visits(steps, i, next) {
 				at = arrive(st, c.Time(i), next, at, from, committed)
+				if sched[next].Turns() {
+					// it changes ends there, and sets off back along the
+					// track; the run from where its front then stands to
+					// the track's end is left out
+					pos, turned = pos.Reversed(), true
+				}
 				next++
 			} else {
 				exit := at + c.Time(i)
 				pr.slots = append(pr.slots, slot{step: st, enter: at, exit: exit})
 				at = exit
 			}
-			pos = endOf(st)
 		}
 		off, v = 0, c.ExitSpeed()
 		if stops {
 			v = 0
 		}
 		trail = tailOf(append(trail, steps...), t.Length)
+		if turned {
+			trail = nil // wholly on the track it reversed on, now behind it
+		}
 	}
 
 	switch tc.phase {
 	case phaseExited:
 		return pr
 	case phaseOutside:
+		if a := s.formedFrom(t); a != nil {
+			// formed from a's rake, on the track a stands on
+			step, enter, v, ok := p.formedProjection(t, a, horizon)
+			if !ok {
+				return pr
+			}
+			pr.slots = append(pr.slots, slot{step: step, enter: enter, exit: v.dep})
+			pr.visits = append(pr.visits, v)
+			at, next = v.dep, 1
+			pos = endOf(step)
+			break
+		}
 		first, ok := s.world.GetStation(sched[0].StnCode)
 		if !ok {
 			return pr
@@ -350,7 +372,7 @@ func (p *precedence) buildProjection(t *ops.Train, notBefore, horizon float64) *
 		if route == nil {
 			return pr
 		}
-		head, ok := route.Head()
+		head, ok := t.HeadStep()
 		if !ok {
 			return pr
 		}

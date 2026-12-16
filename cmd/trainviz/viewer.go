@@ -808,9 +808,14 @@ func (m *model) trainLines(w, h int) []string {
 		}
 		tr, ok := r.state.Trains[n]
 		text := "  " + tr.Phase
+		wt := r.worldTrain(n)
 		switch {
 		case !ok:
 			text = ""
+		case wt.FormedFrom != "" && tr.Phase == "outside":
+			text = "  to be formed from " + wt.FormedFrom
+		case wt.Forms != "" && tr.Phase == "exited":
+			text = "  formed " + wt.Forms
 		case tr.Waiting != nil:
 			text = fmt.Sprintf("  waiting %s %s", tr.Waiting.Station, tr.Waiting.Pf)
 		case tr.Track != "":
@@ -831,6 +836,10 @@ func (m *model) trainLines(w, h int) []string {
 		}
 		if ok && tr.Waiting.Held() && i != m.selected {
 			style = held
+		}
+		if r.turns[n] {
+			// it changes ends somewhere (see the schedule pane)
+			text = "⇄" + text
 		}
 		rest := max(w-ansi.StringWidth(n), 0)
 		out = append(out, fit(number.Render(n)+style.Render(fit(text, rest)), w))
@@ -936,12 +945,8 @@ func (m *model) scheduleLines(w, n int) []string {
 	if train == "" {
 		return []string{dim.Render("select a train with tab to see its schedule")}
 	}
-	var points []vizproto.SchedulePoint
-	for _, t := range m.rep.world.Trains {
-		if t.Number == train {
-			points = t.Schedule
-		}
-	}
+	wt := m.rep.worldTrain(train)
+	points := wt.Schedule
 	if len(points) == 0 {
 		return []string{dim.Render("no schedule in this recording")}
 	}
@@ -981,6 +986,9 @@ func (m *model) scheduleLines(w, n int) []string {
 		if sp.Kind == "pass" {
 			kind = "pass"
 		}
+		if sp.Reverse {
+			kind += "⇄" // it changes ends here
+		}
 		rows[1] = append(rows[1], dim.Render(kind))
 		rows[2] = append(rows[2], pf)
 		rows[3] = append(rows[3], at(calls[i].arr, sp.Arr))
@@ -992,10 +1000,16 @@ func (m *model) scheduleLines(w, n int) []string {
 		first = min(next, len(points)-1) - fits + 1
 	}
 	var out []string
-	for _, row := range rows[:min(len(rows), n)] {
+	for i, row := range rows[:min(len(rows), n)] {
 		line := fit(" "+row[0], label)
 		for _, cell := range row[1+first:] {
 			line += fit(cell, col)
+		}
+		if i == 0 && wt.Forms != "" {
+			line = fit(line+dim.Render(" ▸ its rake forms "+wt.Forms), w)
+		}
+		if i == 1 && wt.FormedFrom != "" {
+			line = fit(line+dim.Render(" ◂ formed from "+wt.FormedFrom), w)
 		}
 		out = append(out, line)
 	}

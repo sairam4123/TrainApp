@@ -143,11 +143,19 @@ func (p *previews) schedule(sc *scenario.Scenario) *schedulePreview {
 }
 
 // trainRows is a row per train: its class, when it enters, where from and
-// to, where it stops on the way and any disruption to it.
+// to, where it stops on the way and any disruption to it. A stop it
+// reverses at is marked ⇄; a train whose rake forms another names it (▸),
+// and one formed from another's rake names that (◂).
 func trainRows(trains []*ops.Train, disruptions []ops.Disruption) []trainRow {
 	hit := map[string][]ops.Disruption{}
 	for _, d := range disruptions {
 		hit[d.Train] = append(hit[d.Train], d)
+	}
+	formedFrom := map[string]string{}
+	for _, t := range trains {
+		if t.Forms != "" {
+			formedFrom[t.Forms] = t.Number
+		}
 	}
 	var rows []trainRow
 	for _, t := range trains {
@@ -157,6 +165,12 @@ func trainRows(trains []*ops.Train, disruptions []ops.Disruption) []trainRow {
 		}
 		first, last := points[0], points[len(points)-1]
 		r := trainRow{number: t.Number, class: t.Class, entry: "—", from: string(first.StnCode), to: string(last.StnCode), points: points, hits: hit[t.Number]}
+		if a := formedFrom[t.Number]; a != "" {
+			r.from = a + "◂" + r.from
+		}
+		if t.Forms != "" {
+			r.to += "▸" + t.Forms
+		}
 		for _, d := range r.hits {
 			r.disruptions = append(r.disruptions, disruptionText(d, true))
 		}
@@ -164,12 +178,16 @@ func trainRows(trains []*ops.Train, disruptions []ops.Disruption) []trainRow {
 			r.entry = tui.Clock(first.ArrTime)
 		}
 		for _, sp := range points[1 : len(points)-1] {
+			turn := ""
+			if sp.Reverse {
+				turn = "⇄"
+			}
 			if sp.IsPass() {
 				r.passes++
 			} else if sp.DwellTime > 0 {
-				r.stops = append(r.stops, fmt.Sprintf("%s %gm", sp.StnCode, sp.DwellTime))
+				r.stops = append(r.stops, fmt.Sprintf("%s%s %gm", sp.StnCode, turn, sp.DwellTime))
 			} else {
-				r.stops = append(r.stops, string(sp.StnCode))
+				r.stops = append(r.stops, string(sp.StnCode)+turn)
 			}
 		}
 		rows = append(rows, r)

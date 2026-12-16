@@ -97,9 +97,20 @@ func (disp *Dispatcher) standingWith(t *ops.Train, r *interlocking.Route) ([]inf
 	case tc.phase == phaseExited:
 		return nil, len(sched)
 	case r != nil:
-		return []infra.Position{routeEnd(r)}, disp.stopAfter(t, headingTo(tc), r)
+		k := headingTo(tc)
+		next := disp.stopAfter(t, k, r)
+		pos := routeEnd(r)
+		if next > k && sched[k].Turns() && r != tc.turnedOn {
+			// it will reverse on the platform the route ends on, or its
+			// rake turn round there
+			pos = pos.Reversed()
+		}
+		return []infra.Position{pos}, next
 	case t.FacingToward != nil:
 		return []infra.Position{{At: t.FacingToward, Via: t.CurrentEdge()}}, disp.stopAfter(t, headingTo(tc), nil)
+	}
+	if disp.sim.formedFrom(t) != nil {
+		return nil, 0 // still to be formed: the train it is formed from stands for it
 	}
 	var out []infra.Position
 	if stn, ok := disp.world.GetStation(sched[0].StnCode); ok {
@@ -158,8 +169,10 @@ func (disp *Dispatcher) participants(requester *TrainController, route *interloc
 			}
 		}
 		for _, sp := range t.Schedule()[p.next:] {
-			p.remaining = append(p.remaining, visitOf(sp))
+			p.remaining = append(p.remaining, visitOf(t, sp))
 		}
+		// its rake runs on as the train it forms
+		p.remaining = append(p.remaining, disp.sim.rakeVisits(t)...)
 		out = append(out, p)
 	}
 	return out

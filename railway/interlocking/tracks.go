@@ -115,6 +115,19 @@ func (tc *trackClaims) vacate(edge *infra.GraphEdge, train ids.TrainID) error {
 	return nil
 }
 
+// handOver gives a track the train occupies to another train, which then
+// occupies it.
+func (tc *trackClaims) handOver(edge *infra.GraphEdge, from, to ids.TrainID) error {
+	c := tc.get(edge.Track)
+	if c.occupiedBy != from || c.reservedBy != from {
+		return &StateError{Edge: edge, Train: from, Op: "hand over", ReservedBy: c.reservedBy, OccupiedBy: c.occupiedBy}
+	}
+	c.reservedBy, c.occupiedBy = to, to
+	tc.unindex(edge.Track, from)
+	tc.index(edge.Track, to)
+	return nil
+}
+
 func (tc *trackClaims) holder(track *infra.TrackSegment) (reservedBy, occupiedBy ids.TrainID) {
 	c := tc.get(track)
 	return c.reservedBy, c.occupiedBy

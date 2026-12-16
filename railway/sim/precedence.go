@@ -368,7 +368,7 @@ func (p *precedence) canReach(t *ops.Train, upTo int, blocked infra.EdgeSet) boo
 	}
 	stops := make([]infra.Visit, 0, upTo-next+1)
 	for _, sp := range sched[next : upTo+1] {
-		stops = append(stops, visitOf(sp))
+		stops = append(stops, visitOf(t, sp))
 	}
 	ends, err := p.sim.dispatcher.visits.VisitEnds(p.sim.world, starts, stops, blocked)
 	return err == nil && len(ends) > 0

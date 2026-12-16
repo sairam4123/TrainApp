@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -140,7 +141,7 @@ func TestConvertErrors(t *testing.T) {
 	sched := realSchedule{
 		"1": {at("TPJ", "Source", "07:00", "1"), at("KKDI", "08:30", "Destination", "1")},
 		"2": {at("TPJ", "Source", "07:00", "1"), {Code: "PDKT", Pf: "9", A: "07:50", D: "07:52", ADay: "1", DDay: "1"}, at("KKDI", "08:30", "Destination", "1")},
-		"3": {at("TPJ", "Source", "07:00", "1"), at("KKDI", "08:00", "08:05", "1"), at("PDKT", "08:30", "Destination", "1")},
+		"3": {at("TPJ", "Source", "07:00", "1"), at("TPJ", "08:00", "Destination", "1")},
 		"4": {at("TPJ", "Source", "07:00", "1"), at("XYZ", "08:30", "Destination", "1")},
 		"5": {at("TPJ", "Source", "07:00", "1"), at("KKDI", "08:30", "Destination", "1")},
 	}
@@ -149,7 +150,7 @@ func TestConvertErrors(t *testing.T) {
 	if err == nil || trains != nil {
 		t.Fatalf("converted %d trains", len(trains))
 	}
-	for _, want := range []string{"train 1: not in the train list", "train 2: PDKT has no platform 9", "train 3: no way", "train 4: no station XYZ", `train 5: class "Hyperloop"`} {
+	for _, want := range []string{"train 1: not in the train list", "train 2: PDKT has no platform 9", "train 3: a train needs to go somewhere", "train 4: no station XYZ", `train 5: class "Hyperloop"`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("no %q in:\n%v", want, err)
 		}
@@ -175,8 +176,19 @@ func TestRealDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(trains) != len(sched) || len(warn) != 1 || !strings.HasPrefix(warn[0], "20497") {
+	// the estimated entry, and the two rake links overnight (decision O-a)
+	if len(trains) != len(sched) || len(warn) != 3 || !strings.HasPrefix(warn[0], "20497") ||
+		!strings.Contains(warn[1], "overnight") || !strings.Contains(warn[2], "overnight") {
 		t.Errorf("%d trains, warnings %v", len(trains), warn)
+	}
+	links := map[string]string{}
+	for _, tr := range trains {
+		if tr.Forms != "" {
+			links[tr.Number] = tr.Forms
+		}
+	}
+	if want := map[string]string{"56804": "56815", "56816": "56803"}; !maps.Equal(links, want) {
+		t.Errorf("rake links %v, want %v", links, want)
 	}
 	for i, tr := range trains {
 		if e := *tr.Points[0].Arr; e < opt.from || e >= opt.from+1440 || (i > 0 && e < *trains[i-1].Points[0].Arr) {
@@ -189,5 +201,60 @@ func TestRealDay(t *testing.T) {
 	}
 	if back, err := ops.ReadTrains(&buf); err != nil || len(back) != len(trains) {
 		t.Errorf("read back %d trains: %v", len(back), err)
+	}
+}
+
+// A train whose calls turn back on themselves reverses where it turns
+// (decision I-b), with a warning.
+func TestTurnBack(t *testing.T) {
+	s := singleLine(t)
+	calls := []call{at("TPJ", "Source", "07:00", "1"), at("KKDI", "08:00", "08:20", "1"), at("PDKT", "08:50", "Destination", "1")}
+	tr, warn, err := convertTrain(s, "1", calls, express, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rev []string
+	for _, p := range tr.Points {
+		if p.Reverse {
+			rev = append(rev, p.Stn)
+		}
+	}
+	if !slices.Equal(rev, []string{"KKDI"}) {
+		t.Errorf("reverses at %v, want KKDI: %s", rev, stations(tr))
+	}
+	if !slices.ContainsFunc(warn, func(w string) bool { return strings.Contains(w, "turns back at KKDI") }) {
+		t.Errorf("no warning of the turn: %v", warn)
+	}
+}
+
+// A link within the day is kept; one overnight, to a train not in the day,
+// or from where the train does not end is left out with a warning.
+func TestLinks(t *testing.T) {
+	spec := func(number, from, to string, arr, dep float64) ops.TrainSpec {
+		return ops.TrainSpec{Number: number, Points: []ops.PointSpec{
+			{Stn: from, Kind: ops.SpStop, Arr: ptr(arr), Dep: ptr(arr + 5)},
+			{Stn: to, Kind: ops.SpStop, Arr: ptr(dep), Dep: ptr(dep + 5)},
+		}}
+	}
+	trains := []ops.TrainSpec{
+		spec("A", "KKDI", "TPJ", 400, 500), // in at TPJ at 500
+		spec("B", "TPJ", "KKDI", 560, 660), // out of TPJ at 565
+		spec("C", "TPJ", "KKDI", 300, 400), // out of TPJ at 305, in at KKDI at 400
+		spec("D", "KKDI", "TPJ", 700, 800), // in at TPJ at 800: C has gone
+		spec("E", "KKDI", "TPJ", 380, 480), // B is A's already
+	}
+	list := trainList{Trains: map[string]trainInfo{
+		"A": {Forms: "B"}, "B": {Forms: "Z"}, "C": {Forms: "A"}, "D": {Forms: "C"}, "E": {Forms: "B"},
+	}}
+	warn := links(trains, list)
+	got := map[string]string{}
+	for _, tr := range trains {
+		got[tr.Number] = tr.Forms
+	}
+	if want := map[string]string{"A": "B", "B": "", "C": "A", "D": "", "E": ""}; !maps.Equal(got, want) {
+		t.Errorf("links %v, want %v", got, want)
+	}
+	if len(warn) != 3 {
+		t.Errorf("%d warnings, want 3: %v", len(warn), warn)
 	}
 }

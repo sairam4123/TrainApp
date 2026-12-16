@@ -52,7 +52,7 @@ type causeItem struct {
 
 // bones are the fishbone's bones, in a fixed order before sorting.
 var (
-	delayBones = []string{report.CauseDisruption, report.CauseHeld, report.CauseSignal, report.CauseStation, report.CauseEntry, report.CauseRunning}
+	delayBones = []string{report.CauseDisruption, report.CauseHeld, report.CauseSignal, report.CauseStation, report.CauseEntry, report.CauseRake, report.CauseRunning}
 	occBones   = []string{report.CauseFree, report.CauseDwell, report.CauseSlower, report.CauseHeld, report.CauseSignal, report.CauseStation, report.CauseDisruption}
 )
 
@@ -63,6 +63,7 @@ var causeColors = map[string]string{
 	report.CauseSignal:     "141",
 	report.CauseStation:    "44",
 	report.CauseEntry:      "180",
+	report.CauseRake:       "175",
 	report.CauseRunning:    "149",
 	report.CauseSlower:     "149",
 	report.CauseFree:       "245",
@@ -144,6 +145,8 @@ func (s *stats) delayItems(tracks bool) []causeItem {
 				it.rib = "for " + who
 			case report.CauseEntry:
 				it.rib = "at " + l.At
+			case report.CauseRake:
+				it.rib = "from " + who + " at " + l.At
 			case report.CauseRunning:
 				it.rib, it.sub = it.place, l.Cause+" · "+l.Kind
 				if l.Kind == report.RunDwell {

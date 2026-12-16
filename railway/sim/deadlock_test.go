@@ -19,17 +19,23 @@ import (
 
 // journey is a train's calling pattern: stations in order, entering at the
 // first one at the given time. A station marked with pass is run through
-// without stopping.
+// without stopping; one marked with turn is a stop where it reverses.
 type journey struct {
 	number string
 	entry  float64
 	stops  []ids.StnCode
 }
 
-const passMark = "*"
+const (
+	passMark = "*"
+	turnMark = "^"
+)
 
 // pass marks a station of a journey as one the train runs through.
 func pass(code ids.StnCode) ids.StnCode { return code + passMark }
+
+// turn marks a station of a journey as a stop where the train reverses.
+func turn(code ids.StnCode) ids.StnCode { return code + turnMark }
 
 func runJourneys(t *testing.T, world *infra.World, js []journey) *sim.Sim {
 	t.Helper()
@@ -41,6 +47,10 @@ func runJourneys(t *testing.T, world *infra.World, js []journey) *sim.Sim {
 			sp := ops.NewStopPoint(code, 3, "1")
 			if name, ok := strings.CutSuffix(string(code), passMark); ok {
 				sp = ops.NewPassPoint(ids.StnCode(name), -1, "1")
+			}
+			if name, ok := strings.CutSuffix(string(code), turnMark); ok {
+				sp = ops.NewStopPoint(ids.StnCode(name), 3, "1")
+				sp.Reverse = true
 			}
 			if i == 0 {
 				sp.SetEntryTime(j.entry)

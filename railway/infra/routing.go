@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"trainapp/railway/ids"
+	"trainapp/units"
 )
 
 // RunsCorrectWay reports whether running the step obeys the signals on its
@@ -133,10 +134,14 @@ func (w *World) rankPaths(from *TrackPoint, via *GraphEdge, to *TrackSegment) ([
 // Visit is a stop on a train's way: its station, and whether the train calls
 // there with passengers. A call is made at a platform, never on a through
 // track (one with no platform); a train running through or standing without
-// calling may use any of the station's tracks.
+// calling may use any of the station's tracks. A train that reverses there
+// leaves by the end of the track it came in at (see Position.Reversed), and
+// must stand wholly on the track to: it is no shorter than Length.
 type Visit struct {
-	Stn  ids.StnCode
-	Call bool
+	Stn     ids.StnCode
+	Call    bool
+	Reverse bool
+	Length  units.Meters // the train's, for a reversing visit
 }
 
 // CanVisit reports whether a train standing at pos can call at each station
@@ -153,8 +158,9 @@ func (w *World) CanVisit(pos Position, stops []Visit, blocked func(Step) bool) (
 
 // VisitEnds is CanVisit for a train that may stand at any of starts. It
 // returns the positions the train can end at, on a platform track of the last
-// stop: none if it cannot call at every stop, the starts themselves if stops
-// is empty. Requires Finalize.
+// stop (facing back the way it came, if it reverses there): none if it cannot
+// call at every stop, the starts themselves if stops is empty. Requires
+// Finalize.
 func (w *World) VisitEnds(starts []Position, stops []Visit, blocked func(Step) bool) ([]Position, error) {
 	cur := starts
 	for _, v := range stops {
@@ -167,7 +173,7 @@ func (w *World) VisitEnds(starts []Position, stops []Visit, blocked func(Step) b
 		}
 		at := map[ids.TrackID]bool{}
 		for _, pf := range stn.Platforms() {
-			if !v.Call || !pf.IsThrough() {
+			if (!v.Call || !pf.IsThrough()) && (!v.Reverse || pf.Track.Length >= v.Length) {
 				at[pf.Track.Id] = true
 			}
 		}
@@ -191,6 +197,11 @@ func (w *World) VisitEnds(starts []Position, stops []Visit, blocked func(Step) b
 		next, err := w.TrackGraph.Reach(cur, atStation, allow)
 		if err != nil {
 			return nil, err
+		}
+		if v.Reverse {
+			for i, p := range next {
+				next[i] = p.Reversed()
+			}
 		}
 		cur = next
 	}

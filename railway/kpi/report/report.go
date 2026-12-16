@@ -131,6 +131,7 @@ const (
 	CauseStation    = "station wait" // standing past the dwell, not held
 	CauseEntry      = "entry"        // waiting to enter the world, not held
 	CauseRunning    = "running"      // a delay: slower running (Kind RunSection) or a longer dwell (RunDwell) than running free
+	CauseRake       = "rake late"    // a train formed from another's rake: that train came in late, or the turnaround ran past its time
 
 	// for occupancy only
 	CauseFree   = "free running"   // the time running free takes: needed
@@ -272,6 +273,7 @@ const (
 	WaitEntry   = "entry"   // waiting to enter the world
 	WaitSignal  = "signal"  // stopped at a signal
 	WaitStation = "station" // standing at a station past its dwell, e.g. held for another train
+	WaitRake    = "rake"    // a train formed from another's rake, waiting for that train to come in
 )
 
 // Wait is a train standing longer than its schedule asks.
@@ -281,7 +283,7 @@ type Wait struct {
 	At      string  `json:"at"` // the station, or for a signal the track stood on
 	FromMin float64 `json:"from_min"`
 	Min     float64 `json:"min"`
-	// Cause is why: CauseHeld, CauseSignal, CauseStation or CauseEntry, by
+	// Cause is why: CauseHeld, CauseSignal, CauseStation, CauseEntry or CauseRake, by
 	// most of its minutes; For the train it waited for or made way for.
 	Cause string `json:"cause,omitempty"`
 	For   string `json:"for,omitempty"`

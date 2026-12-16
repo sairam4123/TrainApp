@@ -349,3 +349,94 @@ func TestConflictBlockers(t *testing.T) {
 		t.Fatalf("blockers %v do not include the track holding the switch", blockers)
 	}
 }
+
+// A train standing on the last edge of its route turns onto a route that
+// runs that edge the other way; the track stays its own until it leaves it.
+func TestTurn(t *testing.T) {
+	w, ilk := setup(t)
+	path := bestPath(t, w, "TPJ", "1", "PDKT", "1")
+	route, err := ilk.Reserve(path, trainA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ilk.Turn(route, trainA); err == nil {
+		t.Fatal("turned a route not yet entered")
+	}
+	for range route.End() {
+		if _, err := ilk.Enter(route); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := ilk.Turn(route, trainA); err == nil {
+		t.Fatal("turned with the train on more than one edge")
+	}
+	for route.Left() < route.End()-1 {
+		if _, err := ilk.Leave(route); err != nil {
+			t.Fatal(err)
+		}
+	}
+	last := route.Step(route.End() - 1)
+	back, err := ilk.Turn(route, trainA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !route.Done() {
+		t.Error("the old route still holds something")
+	}
+	head, ok := back.Head()
+	if !ok || head.Edge != last.Edge || head.From != last.To || head.To != last.From {
+		t.Errorf("turned onto %v, want %s run back", head, last.Edge.Track)
+	}
+	if _, occ := ilk.TrackHolder(last.Edge.Track); occ != trainA {
+		t.Errorf("%s occupied by %v after turning, want A", last.Edge.Track, occ)
+	}
+	if _, err := ilk.Leave(back); err != nil {
+		t.Fatal(err)
+	}
+	if !ilk.IsTrackFree(last.Edge.Track) {
+		t.Errorf("%s still held after the train left it", last.Edge.Track)
+	}
+}
+
+// A train whose rake forms another hands its track, and the switches it
+// holds there, to the other, which leaves it on its own route.
+func TestTurnHandsOver(t *testing.T) {
+	w, ilk := setup(t)
+	path := bestPath(t, w, "TPJ", "1", "PDKT", "1")
+	route, err := ilk.Reserve(path, trainA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range route.End() {
+		if _, err := ilk.Enter(route); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for route.Left() < route.End()-1 {
+		if _, err := ilk.Leave(route); err != nil {
+			t.Fatal(err)
+		}
+	}
+	last := route.Step(route.End() - 1)
+	back, err := ilk.Turn(route, trainB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, occ := ilk.TrackHolder(last.Edge.Track); res != trainB || occ != trainB {
+		t.Errorf("%s held by %v/%v after handing over, want B", last.Edge.Track, res, occ)
+	}
+	if got := ilk.Holdings(trainA); len(got) != 0 {
+		t.Errorf("A still holds %v", got)
+	}
+	for _, sb := range w.SwitchBlocksOn(last.Edge.Track) {
+		if _, by := ilk.SwitchState(sb); by == trainA {
+			t.Errorf("switch %s still locked by A", sb.Id)
+		}
+	}
+	if _, err := ilk.Leave(back); err != nil {
+		t.Fatal(err)
+	}
+	if !ilk.IsTrackFree(last.Edge.Track) {
+		t.Errorf("%s still held after B left it", last.Edge.Track)
+	}
+}

@@ -179,3 +179,77 @@ func TestRecordingDoesNotChangeTheLog(t *testing.T) {
 		t.Error("the log differs when the run is recorded")
 	}
 }
+
+// A train that reverses at MID, on the junction world, and whose rake then
+// forms another at NJN: the hello says so, the replay keeps up with the sim,
+// and a train standing turned round is drawn where its front stands, short
+// of the end of its track, until it sets off from there.
+func TestReversalsRecorded(t *testing.T) {
+	s := &sim.Sim{OutputDir: t.TempDir()}
+	s.SetWorld(worlds.BuildJunctionWorld(2))
+	stock := &ops.Stock{LengthM: ptr(200.0)}
+	a := &ops.Train{Name: "A", Number: "A", MaxSpeed: units.KMPH(100), Stock: stock, Forms: "B"}
+	a.AddSchedule(ops.NewStopPoint("EJN", 2, "1").SetEntryTime(1))
+	mid := ops.NewStopPoint("MID", 3, "")
+	mid.Reverse = true
+	a.AddSchedule(mid)
+	a.AddSchedule(ops.NewStopPoint("NJN", 2, ""))
+	b := &ops.Train{Name: "B", Number: "B", MaxSpeed: units.KMPH(100), Stock: stock}
+	b.AddSchedule(ops.NewStopPoint("NJN", 4, "").SetEntryTime(1))
+	b.AddSchedule(ops.NewPassPoint("MID", -1, ""))
+	b.AddSchedule(ops.NewStopPoint("WJN", 2, ""))
+	for _, tr := range []*ops.Train{a, b} {
+		if err := s.AddTrain(tr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	rec, err := record.New(&buf, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &checker{t: t, s: s, rec: rec, buf: &buf, state: vizproto.NewState()}
+	c.catchUp()
+	s.Observer = c
+	runErr := s.Run()
+	if err := rec.Close(runErr); err != nil {
+		t.Fatal(err)
+	}
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	hello, msgs, err := vizproto.ReadAll(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ha, hb := hello.World.Trains[0], hello.World.Trains[1]
+	if ha.Forms != "B" || hb.FormedFrom != "A" || !ha.Schedule[1].Reverse {
+		t.Errorf("hello: A forms %q, B formed from %q, A reverses at MID %v", ha.Forms, hb.FormedFrom, ha.Schedule[1].Reverse)
+	}
+	standing, setOff := map[string]bool{}, map[string]bool{}
+	for _, m := range msgs {
+		tm, ok := m.(*vizproto.TrainMsg)
+		if !ok {
+			continue
+		}
+		switch {
+		case len(tm.Keys) == 1:
+			// standing turned round (its phase may change meanwhile)
+			standing[tm.Train] = true
+			if f := tm.Fraction(tm.TStart + 1); f <= 0 || f >= 1 {
+				t.Errorf("%s stands turned round at %.3f of %s, want partway", tm.Train, f, tm.Track)
+			}
+		case len(tm.Keys) > 1 && tm.Keys[0].Frac > 0:
+			// setting off from there, without accelerating
+			setOff[tm.Train] = true
+		}
+	}
+	if !standing["A"] || !standing["B"] || !setOff["A"] || !setOff["B"] {
+		t.Errorf("drawn standing turned round %v, setting off partway %v: want A (at MID) and B (at NJN) in both", standing, setOff)
+	}
+}
+
+func ptr(v float64) *float64 { return &v }

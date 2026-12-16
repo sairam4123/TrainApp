@@ -282,7 +282,10 @@ func (s *stats) delayFigures(rep *replay) []panel {
 		}
 	}
 	waits := []string{tui.Figure("waits", mins(r.WaitMin)+" min")}
-	for _, k := range []string{report.WaitEntry, report.WaitSignal, report.WaitStation} {
+	for _, k := range []string{report.WaitEntry, report.WaitSignal, report.WaitStation, report.WaitRake} {
+		if k == report.WaitRake && byKind[k] == 0 {
+			continue // only runs with rake links have them
+		}
 		waits = append(waits, dim.Render(tui.Fit("  "+k, 11))+mins(byKind[k])+" min")
 	}
 	if lw := r.LongestWait; lw != nil {

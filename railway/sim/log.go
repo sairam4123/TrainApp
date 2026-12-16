@@ -165,8 +165,13 @@ func (s *Sim) logEvent(ev des.Event[ops.RailwayEvent]) {
 			_, v := tc.position()
 			attrs = append(attrs, "kmph", roundKmph(v))
 		}
-		if ev.Type == ops.TrainArrived {
+		switch ev.Type {
+		case ops.TrainArrived:
 			attrs = append(attrs, s.overhangAttrs(data)...)
+		case ops.TrainForms:
+			attrs = append(attrs, "forms", data.Number)
+		case ops.TrainFormed:
+			attrs = append(attrs, "from", s.FormedFrom(data))
 		}
 	case *infra.TrackSegment:
 		attrs = append(attrs, "track", data.String())

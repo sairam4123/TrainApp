@@ -167,6 +167,37 @@ func (ilk *Interlocking) Leave(route *Route) (infra.Step, error) {
 	return step, nil
 }
 
+// Turn hands the one track a train occupies on route to a new route that
+// runs it the other way, for a train that changes ends where it stands. The
+// route must hold nothing ahead and its train must occupy only its last edge;
+// it is then done. The track stays occupied, and any switch on it stays
+// locked, until the new route's train Leaves it. That train is to: the same
+// train, or the one its rake forms (handed the track and switches).
+func (ilk *Interlocking) Turn(route *Route, to ids.TrainID) (*Route, error) {
+	if route.entered == 0 || route.end != route.entered || route.left != route.entered-1 {
+		return nil, fmt.Errorf("interlocking: %s can only turn standing on the last edge of its route, holding nothing ahead", route.train)
+	}
+	if to.IsZero() {
+		return nil, errors.New("interlocking: empty train id")
+	}
+	s := route.steps[route.entered-1]
+	if to != route.train {
+		if err := ilk.tracks.handOver(s.Edge, route.train, to); err != nil {
+			return nil, err
+		}
+		ilk.switches.handOver(s.Edge, route.train, to)
+	}
+	back := infra.Step{Edge: s.Edge, From: s.To, To: s.From}
+	route.left = route.entered
+	return &Route{
+		train:   to,
+		path:    &infra.Path{InitPoint: back.From, Edges: []*infra.GraphEdge{s.Edge}},
+		steps:   []infra.Step{back},
+		entered: 1,
+		end:     1,
+	}, nil
+}
+
 // Release gives up the part of the route the train has not entered yet. Edges
 // the train occupies stay occupied until it Leaves them. It returns the
 // tracks freed.

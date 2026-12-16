@@ -17,8 +17,11 @@ import (
 // and planned schedule, version 4 its priority, version 5 its length,
 // version 6 the keys of a train that accelerates and brakes, version 7 each
 // siding's name, version 8 deferral decisions (action "defer" and its to),
-// version 9 the deadlock a run ended in. Older recordings still read.
-const Version = 9
+// version 9 the deadlock a run ended in, version 10 reversals: the stops a
+// train changes ends at, the train its rake forms, and a standing train's
+// front held partway along its track by a single key. Older recordings
+// still read.
+const Version = 10
 
 const (
 	TypeHello  = "hello"

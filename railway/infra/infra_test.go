@@ -532,3 +532,47 @@ func TestTerminiAndMainRoutes(t *testing.T) {
 		}
 	}
 }
+
+// In the junction world the north and east legs both leave JCT eastward, so a
+// train from EJN can only reach NJN by reversing on the west side of JCT.
+func TestVisitEndsReverse(t *testing.T) {
+	w := worlds.BuildJunctionWorld(2)
+	start, _ := boundaryOf(t, w, "EJN", "1")
+	pos := infra.Position{At: start}
+	via := func(reverse bool) []infra.Visit {
+		return []infra.Visit{{Stn: "EJN", Call: true}, {Stn: "MID", Call: true, Reverse: reverse}, {Stn: "NJN", Call: true}}
+	}
+
+	if ok, err := w.CanVisit(pos, via(false), nil); err != nil || ok {
+		t.Fatalf("EJN -> MID -> NJN without reversing: %v %v, want unreachable", ok, err)
+	}
+	ok, err := w.CanVisit(pos, via(true), nil)
+	if err != nil || !ok {
+		t.Fatalf("EJN -> MID (reverse) -> NJN: %v %v", ok, err)
+	}
+
+	// the train runs into MID westward; reversing there leaves it at the
+	// east end of its platform track, facing back along it towards JCT
+	ends, _ := w.VisitEnds([]infra.Position{pos}, via(true)[:2], nil)
+	if len(ends) == 0 {
+		t.Fatal("no way to MID")
+	}
+	for _, e := range ends {
+		if e.At != e.Via.To {
+			t.Errorf("reversed at %s on %s, want its east end %s", e.At.Id, e.Via.Track, e.Via.To.Id)
+		}
+		if r := e.Reversed().Reversed(); r != e {
+			t.Errorf("reversing %s twice gives %s", e.At.Id, r.At.Id)
+		}
+	}
+
+	// the memo tells a reversing visit from a plain one
+	var m infra.VisitMemo
+	m.Check = true
+	blocked := w.TrackGraph.NewEdgeSet()
+	plain, _ := m.VisitEnds(w, []infra.Position{pos}, via(false), blocked)
+	rev, _ := m.VisitEnds(w, []infra.Position{pos}, via(true), blocked)
+	if len(plain) != 0 || len(rev) == 0 {
+		t.Errorf("memo: plain %v, reversing %v", plain, rev)
+	}
+}

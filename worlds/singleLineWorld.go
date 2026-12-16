@@ -146,8 +146,8 @@ func BuildSingleLineWorld(opt SingleLineOptions) *infra.World {
 //	                    \\
 //	                     ==== NJN
 //
-// Trains can run WJN <-> EJN and WJN <-> NJN; EJN <-> NJN would need to
-// reverse at the junction, which is not modelled.
+// Trains can run WJN <-> EJN and WJN <-> NJN; EJN <-> NJN changes ends on the
+// west side of the junction, e.g. at MID (a stop with reverse set).
 func BuildJunctionWorld(terminusPlatforms int) *infra.World {
 	world := newWorld()
 

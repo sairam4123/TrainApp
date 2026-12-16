@@ -13,7 +13,12 @@
 // and whole. Each train stops where it calls and passes every other station
 // on its way through the world; one that comes from beyond the world without
 // calling where it enters is run on in from the world's end (see extend),
-// with a warning. Nothing is written if anything is wrong.
+// with a warning. One whose calls turn back on themselves reverses where it
+// turns (routeTurning), with a warning. A train the list says its rake
+// forms (forms, e.g. from indiarailinfo's rake sharing) is linked to it when
+// both run that day and the rake turns round within it (see links); a link
+// overnight is left out, with a warning. Nothing is written if anything is
+// wrong.
 package main
 
 import (

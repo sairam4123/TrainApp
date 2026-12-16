@@ -397,6 +397,16 @@ type Position struct {
 	Via *GraphEdge
 }
 
+// Reversed is where a train standing at p stands once it has changed ends:
+// at the other end of the edge it came in over, facing back along it. A
+// position with no edge behind it has no way to face, so it stays as it is.
+func (p Position) Reversed() Position {
+	if p.Via == nil {
+		return p
+	}
+	return Position{At: p.Via.Other(p.At), Via: p.Via}
+}
+
 func (p Position) key() positionKey {
 	k := positionKey{at: p.At.Id}
 	if p.Via != nil {

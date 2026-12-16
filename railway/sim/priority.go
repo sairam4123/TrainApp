@@ -211,6 +211,7 @@ func (s *Sim) initStock() error {
 		rs = s.Priorities.RollingStock
 	}
 	var errs []error
+	s.turnaround = map[ids.TrainID]units.Minutes{}
 	for _, t := range s.trains {
 		if t.Stock != nil {
 			if err := t.Stock.Validate(); err != nil {
@@ -224,6 +225,12 @@ func (s *Sim) initStock() error {
 			continue
 		}
 		t.Length, t.Accel, t.Brake = c.Length, c.Accel, c.Brake
+		s.turnaround[t.ID()] = c.TurnaroundMin
+		for _, sp := range t.Schedule() {
+			if sp.Reverse {
+				sp.SetReversalMin(c.ReversalMin)
+			}
+		}
 	}
 	return errors.Join(errs...)
 }

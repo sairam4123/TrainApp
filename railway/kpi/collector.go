@@ -62,6 +62,24 @@ func (c *Collector) AfterEvent(ev des.Event[ops.RailwayEvent]) {
 		if i, ok := c.last[ev.TrainID]; ok && c.occs[i].travelEnd < 0 && c.occs[i].leave < 0 {
 			c.occs[i].travelEnd = ev.Time
 		}
+	case ops.TrainForms:
+		// its rake forms another train where it stands: its occupations end
+		for k, i := range c.open {
+			if k.train == ev.TrainID {
+				c.occs[i].leave = ev.Time
+				delete(c.open, k)
+			}
+		}
+	case ops.TrainFormed:
+		// formed standing on the track
+		t, ok := ev.Data.(*ops.Train)
+		if !ok || t.CurrentTrack() == nil {
+			return
+		}
+		trk := t.CurrentTrack()
+		c.open[occKey{t.Number, trk.Id}] = len(c.occs)
+		c.last[t.Number] = len(c.occs)
+		c.occs = append(c.occs, occupation{train: t.Number, track: trk, enter: ev.Time, travelEnd: ev.Time, leave: -1})
 	case ops.TrackReleased:
 		trk, ok := ev.Data.(*infra.TrackSegment)
 		if !ok {

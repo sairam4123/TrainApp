@@ -29,6 +29,15 @@ type Stock struct {
 	LengthM  *float64 `json:"length_m,omitempty"`
 	HPPerTL  *float64 `json:"hp_per_tl,omitempty"`
 	AccelMS2 *float64 `json:"accel_ms2,omitempty"`
+
+	// ReversalMin is the least the train stands at a stop where it changes
+	// ends: the driver walking to the other cab, or a fresh loco coupled on
+	// and the brakes tested. Unset is 0.
+	ReversalMin *float64 `json:"reversal_min,omitempty"`
+	// TurnaroundMin is the least time between a train arriving at the end
+	// of its run and its rake leaving again as the train it forms (see
+	// Train.Forms): unloading, cleaning, the crew changing. Unset is 0.
+	TurnaroundMin *float64 `json:"turnaround_min,omitempty"`
 }
 
 // With is s with the fields over sets replacing its own.
@@ -53,6 +62,8 @@ func (s Stock) With(over *Stock) Stock {
 	pick(&s.LengthM, over.LengthM)
 	pick(&s.HPPerTL, over.HPPerTL)
 	pick(&s.AccelMS2, over.AccelMS2)
+	pick(&s.ReversalMin, over.ReversalMin)
+	pick(&s.TurnaroundMin, over.TurnaroundMin)
 	return s
 }
 
@@ -80,16 +91,24 @@ func (s Stock) Validate() error {
 	positive("length_m", s.LengthM)
 	positive("hp_per_tl", s.HPPerTL)
 	positive("accel_ms2", s.AccelMS2)
+	if r := s.ReversalMin; r != nil && !(*r >= 0) {
+		errs = append(errs, errors.New("reversal_min must not be negative"))
+	}
+	if r := s.TurnaroundMin; r != nil && !(*r >= 0) {
+		errs = append(errs, errors.New("turnaround_min must not be negative"))
+	}
 	return errors.Join(errs...)
 }
 
 // Consist is what a train's Stock works out to. A zero value means today's
 // behaviour: no length, instant acceleration or braking.
 type Consist struct {
-	Length  units.Meters
-	HPPerTL float64
-	Accel   units.MetersPerMin2
-	Brake   units.MetersPerMin2
+	Length        units.Meters
+	HPPerTL       float64
+	Accel         units.MetersPerMin2
+	Brake         units.MetersPerMin2
+	ReversalMin   units.Minutes
+	TurnaroundMin units.Minutes
 }
 
 // kWPerHP turns horsepower into kilowatts, so HP/TL into watts per kilogram.
@@ -151,6 +170,12 @@ func (s Stock) Consist(ref units.MetersPerMin) (Consist, error) {
 
 	if s.BrakeMS2 != nil {
 		c.Brake = units.MS2(*s.BrakeMS2)
+	}
+	if s.ReversalMin != nil {
+		c.ReversalMin = units.Min(*s.ReversalMin)
+	}
+	if s.TurnaroundMin != nil {
+		c.TurnaroundMin = units.Min(*s.TurnaroundMin)
 	}
 	if err := errors.Join(errs...); err != nil {
 		return Consist{}, err

@@ -34,6 +34,10 @@ type train struct {
 type movement struct {
 	track, from, to string
 	t0, t1          float64
+	// f0 and f1 are how far along the track the front is at t0 and t1: 0
+	// and 1, but for a train that stands or sets off partway along, once
+	// it has reversed (its keys say)
+	f0, f1 float64
 }
 
 // Build lays out the trains of a recording along the corridor.
@@ -83,7 +87,10 @@ func Build(world *vizproto.World, cor *schematic.Corridor, msgs []vizproto.Messa
 			}
 			continue
 		}
-		mv := &movement{track: tm.Track, from: tm.From, to: tm.To, t0: tm.TStart, t1: tm.TEnd}
+		mv := &movement{track: tm.Track, from: tm.From, to: tm.To, t0: tm.TStart, t1: tm.TEnd, f0: 0, f1: 1}
+		if len(tm.Keys) > 0 {
+			mv.f0, mv.f1 = tm.Fraction(tm.TStart), tm.Fraction(max(tm.TEnd, tm.TStart))
+		}
 		if prev != nil && prev.track == mv.track && prev.from == mv.from && prev.to == mv.to && prev.t0 == mv.t0 {
 			continue // only its phase or wait changed
 		}
@@ -124,7 +131,7 @@ func (g *Graph) run(tr *train, mv *movement) {
 		return
 	}
 	r := &tr.runs[len(tr.runs)-1]
-	*r = append(*r, sample{mv.t0, a0}, sample{max(mv.t1, mv.t0), a1})
+	*r = append(*r, sample{mv.t0, a0 + (a1-a0)*mv.f0}, sample{max(mv.t1, mv.t0), a0 + (a1-a0)*mv.f1})
 }
 
 // hold has the train stand where its movement ended until t.

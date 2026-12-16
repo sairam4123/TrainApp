@@ -30,6 +30,9 @@ type replay struct {
 
 	class   map[string]string // each train's class, if it has one
 	classes []classKey        // the classes in the run, lowest priority first
+	// turns are the trains that change ends somewhere: they reverse at a
+	// stop, or their rake forms another train or was another's
+	turns map[string]bool
 }
 
 // classKey is a class of train in the run, with the colour its trains are
@@ -44,11 +47,13 @@ type classKey struct {
 func newReplay(hello *vizproto.HelloMsg, msgs []vizproto.Message) *replay {
 	r := &replay{world: &hello.World, msgs: msgs, trackName: map[string]string{}, pfNo: map[string]string{}}
 	r.class = map[string]string{}
+	r.turns = map[string]bool{}
 	for _, t := range hello.World.Trains {
 		r.trains = append(r.trains, t.Number)
 		if t.Class != "" {
 			r.class[t.Number] = t.Class
 		}
+		r.turns[t.Number] = t.Forms != "" || t.FormedFrom != "" || slices.ContainsFunc(t.Schedule, func(sp vizproto.SchedulePoint) bool { return sp.Reverse })
 	}
 	for _, t := range hello.World.Tracks {
 		r.trackName[t.ID] = t.Name
@@ -333,4 +338,15 @@ func (r *replay) classStyle(train string) lipgloss.Style {
 		}
 	}
 	return bold
+}
+
+// worldTrain is the train as the recording describes it; empty if it does
+// not.
+func (r *replay) worldTrain(number string) vizproto.Train {
+	for _, t := range r.world.Trains {
+		if t.Number == number {
+			return t
+		}
+	}
+	return vizproto.Train{}
 }

@@ -110,6 +110,55 @@ func checkTrain(s *infra.Snapshot, t ops.TrainSpec) []trainProblem {
 	return out
 }
 
+// linkProblems are what is wrong with the train's rake link (forms), among
+// all the trains: the train it names must be there, start where it ends,
+// both stopping there, and be formed by no other.
+func linkProblems(all []ops.TrainSpec, t ops.TrainSpec) []trainProblem {
+	if t.Forms == "" {
+		return nil
+	}
+	if t.Forms == t.Number {
+		return []trainProblem{{-1, "it forms itself"}}
+	}
+	i := slices.IndexFunc(all, func(b ops.TrainSpec) bool { return b.Number == t.Forms })
+	if i < 0 {
+		return []trainProblem{{-1, fmt.Sprintf("forms %s, which is not in the schedule", t.Forms)}}
+	}
+	var out []trainProblem
+	b := all[i]
+	if n := len(t.Points); n > 0 && len(b.Points) > 0 {
+		last, first := t.Points[n-1], b.Points[0]
+		switch {
+		case last.Stn != first.Stn:
+			out = append(out, trainProblem{n - 1, fmt.Sprintf("forms %s, but ends at %s and %s starts at %s", t.Forms, last.Stn, t.Forms, first.Stn)})
+		case last.Kind == ops.SpPass || first.Kind == ops.SpPass:
+			out = append(out, trainProblem{n - 1, fmt.Sprintf("forms %s at %s: both must stop there", t.Forms, last.Stn)})
+		}
+	}
+	for _, o := range all {
+		if o.Number != t.Number && o.Forms == t.Forms {
+			out = append(out, trainProblem{-1, fmt.Sprintf("%s is formed by %s too", t.Forms, o.Number)})
+			break
+		}
+	}
+	return out
+}
+
+// formedFrom is the train whose rake forms t, "" if none.
+func formedFrom(all []ops.TrainSpec, t ops.TrainSpec) string {
+	for _, o := range all {
+		if o.Forms != "" && o.Forms == t.Number {
+			return o.Number
+		}
+	}
+	return ""
+}
+
+// reverses reports whether the train changes ends anywhere.
+func reverses(t ops.TrainSpec) bool {
+	return slices.ContainsFunc(t.Points, func(p ops.PointSpec) bool { return p.Reverse })
+}
+
 // entry is when a train enters, its first point's arr; -1 if it has none.
 func entry(t ops.TrainSpec) float64 {
 	if len(t.Points) > 0 && t.Points[0].Arr != nil {

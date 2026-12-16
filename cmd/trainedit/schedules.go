@@ -162,6 +162,18 @@ func (t *schedTab) pointKey(k string) tea.Cmd {
 		t.editForm()
 	case "x":
 		t.disruptionForm()
+	case "r":
+		if len(tr.Points) == 0 {
+			break
+		}
+		p := &tr.Points[t.row]
+		p.Reverse = !p.Reverse
+		t.changed()
+		if p.Reverse {
+			t.m.say("%s reverses at %s: it leaves back the way it came", tr.Number, p.Stn)
+		} else {
+			t.m.say("%s no longer reverses at %s", tr.Number, p.Stn)
+		}
 	}
 	return nil
 }
@@ -202,7 +214,8 @@ func (t *schedTab) classChoices(cur string) []string {
 func (t *schedTab) trainHead(tr ops.TrainSpec) [][]field {
 	return [][]field{
 		{text("number", "number", tr.Number), choice("class", "class", tr.Class, t.classChoices(tr.Class)...), number("kmph", "max km/h", tr.MaxSpeedKmph)},
-		{text("name", "name", tr.Name), field{key: "priority", label: "priority", value: strconv.Itoa(tr.Priority)}},
+		{text("name", "name", tr.Name), field{key: "priority", label: "priority", value: strconv.Itoa(tr.Priority)},
+			field{key: "forms", label: "forms", value: tr.Forms, help: "the train its rake forms at its last stop"}},
 	}
 }
 
@@ -228,7 +241,7 @@ func (t *schedTab) fromHead(r pickedRoute, self int) (ops.TrainSpec, error) {
 	if err != nil {
 		return ops.TrainSpec{}, err
 	}
-	return ops.TrainSpec{Number: v["number"], Name: v["name"], Class: v["class"], Priority: pri, MaxSpeedKmph: kmph, Points: pts}, nil
+	return ops.TrainSpec{Number: v["number"], Name: v["name"], Class: v["class"], Priority: pri, MaxSpeedKmph: kmph, Forms: strings.TrimSpace(v["forms"]), Points: pts}, nil
 }
 
 func (t *schedTab) indexOf(number string) int {
@@ -322,6 +335,11 @@ func (t *schedTab) editForm() {
 			return err
 		}
 		nt.Stock, nt.EntryKmph = tr.Stock, tr.EntryKmph // the picker does not edit them
+		for k := range nt.Points {                      // nor where it reverses: those it still stops at keep it
+			p := &nt.Points[k]
+			p.Reverse = p.Kind == ops.SpStop && k > 0 && k < len(nt.Points)-1 &&
+				slices.ContainsFunc(tr.Points, func(o ops.PointSpec) bool { return o.Reverse && o.Stn == p.Stn })
+		}
 		if nt.Number != tr.Number {
 			for k := range t.m.s.sc.Disruptions { // its disruptions go with it
 				if d := &t.m.s.sc.Disruptions[k]; d.Train == tr.Number {
@@ -398,7 +416,7 @@ func (t *schedTab) pointForm(k int, inserted bool) {
 		if pf == "any" {
 			pf = ""
 		}
-		np := ops.PointSpec{Stn: v["stn"], Kind: ops.SchedulePointKind(v["kind"]), Pf: pf}
+		np := ops.PointSpec{Stn: v["stn"], Kind: ops.SchedulePointKind(v["kind"]), Pf: pf, Reverse: v["reverse"] == "yes"}
 		var err error
 		for _, f := range []struct {
 			key, what string
@@ -435,6 +453,7 @@ func (t *schedTab) pointForm(k int, inserted bool) {
 		field{key: "dep", label: "dep", value: showTime(p.Dep), help: "a stop to keep to times: arr and dep"},
 		field{key: "dwell", label: "dwell (min)", value: showNum(p.Dwell), help: "a stop that leaves once it has stood this long"},
 		field{key: "min", label: "min dwell (min)", value: showNum(p.MinDwell), help: "with arr and dep: how long it stands even when late"},
+		choice("reverse", "reverses here", map[bool]string{true: "yes", false: "no"}[p.Reverse], "no", "yes"),
 	)
 	f.notes = []string{"a stop gives a dwell, or an arr and a dep; a pass only an arr, if it is timed"}
 	f.top = true // the way stays in sight under it
@@ -540,12 +559,18 @@ func (t *schedTab) render(width, h int) []string {
 		if n := len(tr.Points); n > 0 {
 			route = tr.Points[0].Stn + "→" + tr.Points[n-1].Stn
 		}
+		if reverses(tr) {
+			route += " ⇄"
+		}
+		if tr.Forms != "" {
+			route += " ▸" + tr.Forms
+		}
 		e := "—"
 		if at := entry(tr); at >= 0 {
 			e = tui.Clock(at)
 		}
 		mark := " "
-		if len(checkTrain(s.world.S, tr)) > 0 {
+		if len(checkTrain(s.world.S, tr))+len(linkProblems(trains, tr)) > 0 {
 			mark = tui.Failed.Render("✗")
 		} else if slices.ContainsFunc(s.sc.Disruptions, func(d ops.Disruption) bool { return d.Train == tr.Number }) {
 			mark = tui.Amber.Render("⚠")
@@ -570,19 +595,34 @@ func (t *schedTab) render(width, h int) []string {
 	rtitle := "train"
 	if tr, ok := t.cur(); ok {
 		rtitle = "train " + tr.Number
-		body = append(body, fmt.Sprintf(" %s · %s · prio %+d · %g km/h", tui.ValueOr(tr.Name, tui.Dim.Render("no name")), tui.ValueOr(tr.Class, tui.Dim.Render("no class")), tr.Priority, tr.MaxSpeedKmph), "")
+		body = append(body, fmt.Sprintf(" %s · %s · prio %+d · %g km/h", tui.ValueOr(tr.Name, tui.Dim.Render("no name")), tui.ValueOr(tr.Class, tui.Dim.Render("no class")), tr.Priority, tr.MaxSpeedKmph))
+		var rake []string
+		if from := formedFrom(trains, *tr); from != "" {
+			rake = append(rake, "formed from "+from+"'s rake")
+		}
+		if tr.Forms != "" {
+			rake = append(rake, "its rake forms "+tr.Forms)
+		}
+		if len(rake) > 0 {
+			body = append(body, " "+strings.Join(rake, " · "))
+		}
+		body = append(body, "")
 		cols := func(n, stn, kind, pf, arr, dep, dwell, min string) string {
 			return " " + tui.Fit(n, 4) + tui.Fit(stn, 7) + tui.Fit(kind, 6) + tui.Fit(pf, 4) + tui.Fit(arr, 7) + tui.Fit(dep, 7) + tui.Fit(dwell, 7) + min
 		}
 		body = append(body, tui.Dim.Render(cols("#", "stn", "kind", "pf", "arr", "dep", "dwell", "min")))
-		probs := checkTrain(s.world.S, *tr)
+		probs := append(checkTrain(s.world.S, *tr), linkProblems(trains, *tr)...)
 		prows := max(bh-2-len(body)-min(len(probs), 4)-3, 1)
 		t.rowTop = min(max(t.rowTop, t.row-prows+1), t.row)
 		t.rowTop = max(min(t.rowTop, len(tr.Points)-prows), 0)
 		for i := t.rowTop; i < min(t.rowTop+prows, len(tr.Points)); i++ {
 			p := tr.Points[i]
 			dash := func(s string) string { return tui.ValueOr(s, "—") }
-			line := cols(strconv.Itoa(i+1), p.Stn, string(p.Kind), dash(p.Pf), dash(showTime(p.Arr)), dash(showTime(p.Dep)), dash(showNum(p.Dwell)), showNum(p.MinDwell))
+			kind := string(p.Kind)
+			if p.Reverse {
+				kind += "⇄"
+			}
+			line := cols(strconv.Itoa(i+1), p.Stn, kind, dash(p.Pf), dash(showTime(p.Arr)), dash(showTime(p.Dep)), dash(showNum(p.Dwell)), showNum(p.MinDwell))
 			if slices.ContainsFunc(probs, func(pr trainProblem) bool { return pr.at == i }) {
 				line = tui.Failed.Render(line)
 			}
@@ -657,7 +697,7 @@ func (t *schedTab) wayPane(width, h int) []string {
 
 func (t *schedTab) keyLine() string {
 	if t.points {
-		return " ↑↓ point  enter edit  i/I insert after/before  d delete  K/J move  f edit the train  x disrupt  tab trains"
+		return " ↑↓ point  enter edit  i/I insert after/before  d delete  K/J move  r reverse here  f edit the train  x disrupt  tab trains"
 	}
 	return " ↑↓ train  tab points  a add  enter/f edit  c copy  d delete  s sort  g pattern  x disrupt  X clear its disruptions"
 }
