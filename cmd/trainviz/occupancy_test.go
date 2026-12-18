@@ -3,6 +3,10 @@ package main
 import (
 	"strings"
 	"testing"
+	"trainapp/railway/kpi"
+	"trainapp/visualization/schematic"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestOccupancySchematic(t *testing.T) {
@@ -68,5 +72,66 @@ func TestOccupancyTables(t *testing.T) {
 	press(m, "esc")
 	if m.st.focus != "" {
 		t.Error("esc keeps the track picked out")
+	}
+}
+
+func newCapacityModel(t *testing.T) *model {
+	t.Helper()
+	cfg := bandedConfig()
+	cfg.UIC406 = &kpi.UIC406{PeakMin: 120, MaxSetupMin: 2, LineType: "mixed", Limits: map[string]kpi.Limits{
+		"mixed": {PeakPct: 75, DailyPct: 60}, "node": {PeakPct: 75, DailyPct: 60},
+	}, Efficiency: map[string]float64{"mixed": 0.7}}
+	hello, msgs, r := recordingWithKPIs(t, cfg)
+	d, err := schematic.Build(&hello.World)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := newReplay(hello, msgs)
+	m := newModel(d, rep)
+	m.st.set(r, rep)
+	m.name = "test-run"
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	return m
+}
+
+func TestCapacityIsTheDefaultMetric(t *testing.T) {
+	m := newCapacityModel(t)
+	press(m, "4")
+	fits(t, m)
+	s := screen(m)
+	for _, want := range []string{"occupancy · capacity (UIC 406) · as run", "critical", "section", "node", "peak, by capacity band", "TPJ→PDKT", "line cap.", "/day usable", "IR"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("capacity schematic lacks %q:\n%s", want, s)
+		}
+	}
+	press(m, "p")
+	if !strings.Contains(screen(m), "capacity (UIC 406) · as planned") {
+		t.Errorf("p does not show the plan:\n%s", screen(m))
+	}
+	// m runs through the track metrics and back to capacity
+	for _, want := range []string{"occupancy · occupied", "occupancy · standing", "occupancy · trains per hour", "occupancy · capacity"} {
+		press(m, "m")
+		if !strings.Contains(screen(m), want) {
+			t.Errorf("after m, want %q:\n%s", want, screen(m))
+		}
+	}
+}
+
+func TestCapacityTable(t *testing.T) {
+	m := newCapacityModel(t)
+	press(m, "4", "v")
+	fits(t, m)
+	s := screen(m)
+	for _, want := range []string{"capacity (UIC 406), peak 120 min", "run peak", "plan peak", "limit", "75/60%", "critical", "max/day", "usable/day", "IR max/day", "IR usable/day"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("capacity tables lack %q:\n%s", want, s)
+		}
+	}
+	if m.st.oFocus != tableCapacity {
+		t.Fatalf("focus %d, want the capacity table first", m.st.oFocus)
+	}
+	press(m, "enter")
+	if m.st.table || m.st.focus == "" {
+		t.Errorf("enter on a group: table %v, focus %q", m.st.table, m.st.focus)
 	}
 }

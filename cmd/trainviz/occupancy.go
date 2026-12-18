@@ -153,6 +153,9 @@ func (s *stats) platformsPanel() panel {
 // tall, or as tall as they need if h <= 0: the colour key, the blocks and
 // platform tracks, and the stations.
 func (s *stats) sideLines(w, h int) []string {
+	if s.capacity {
+		return s.capacitySide(w, h)
+	}
 	var out []string
 	for _, p := range []panel{s.keyPanel(), s.blocksPanel(), s.platformsPanel()} {
 		out = append(out, p.draw(w, len(p.lines)+2)...)
@@ -239,18 +242,26 @@ func (s *stats) occTracks(tbl int) []report.TrackUse {
 
 // occRows is how many rows a table of the occupancy view has.
 func (s *stats) occRows(tbl int) int {
-	if tbl == tableStations {
+	switch tbl {
+	case tableStations:
 		return len(s.rep.Utilization.Stations)
+	case tableCapacity:
+		return len(s.groups())
 	}
 	return len(s.occTracks(tbl))
 }
 
-// occTables are the tables tab moves between.
-func (s *stats) occTables() int {
-	if s.throats {
-		return 4
+// occTables are the tables tab moves between, in order.
+func (s *stats) occTables() []int {
+	var out []int
+	if s.hasCapacity() {
+		out = append(out, tableCapacity)
 	}
-	return 3
+	out = append(out, tableBlocks, tableStations, tablePlatforms)
+	if s.throats {
+		out = append(out, tableThroats)
+	}
+	return out
 }
 
 // tracksTable is a row per track; platform tracks are named by their
@@ -300,6 +311,9 @@ func (s *stats) occFigures() []panel {
 		s.blocksPanel(),
 		s.platformsPanel(),
 	}
+	if s.hasCapacity() {
+		panels = append(panels, s.criticalPanel())
+	}
 	if len(u.Bands) > 0 {
 		var lines []string
 		for i, band := range u.Bands {
@@ -325,6 +339,18 @@ func (s *stats) occFigures() []panel {
 // left, the stations and the picked one's platform tracks on the right.
 func (s *stats) occTablePage(w, h int) []string {
 	top := boxRows(w, h/3, s.occFigures())
+	if s.hasCapacity() {
+		t := s.capacityTable()
+		capH := len(t.rows) + 3
+		if h > 0 {
+			capH = min(capH, max((h-len(top))*2/5, 5))
+		}
+		by := " · by line order"
+		if s.oSort != 0 {
+			by = " · by peak, " + s.viewName()
+		}
+		top = append(top, tableBox(fmt.Sprintf("capacity (UIC 406), peak %g min · daily"+by, s.rep.Utilization.PeakMin), t, s.sel(s.oSel[tableCapacity]), s.oFocus == tableCapacity, &s.oOff[tableCapacity], w, capH)...)
+	}
 	wide := w >= 150
 	rw := w / 2
 	if wide {
@@ -397,13 +423,21 @@ func (m *model) occTableKey(key string) bool {
 		return true
 	}
 	switch key {
-	case "tab":
-		s.oFocus = (s.oFocus + 1) % s.occTables()
-	case "shift+tab":
-		s.oFocus = (s.oFocus + s.occTables() - 1) % s.occTables()
+	case "tab", "shift+tab":
+		order := s.occTables()
+		d := 1
+		if key == "shift+tab" {
+			d = len(order) - 1
+		}
+		s.oFocus = order[(max(slices.Index(order, s.oFocus), 0)+d)%len(order)]
+	case "p":
+		if !s.hasPlan() {
+			return false
+		}
+		s.plan = !s.plan
 	case "c":
 		s.oSort = (s.oSort + 1) % len(occSorts)
-		s.oSel, s.oOff = [4]int{}, [4]int{}
+		s.oSel, s.oOff = [occTableCount]int{}, [occTableCount]int{}
 	case "t":
 		s.throats = !s.throats
 		if !s.throats && s.oFocus == tableThroats {
@@ -415,6 +449,12 @@ func (m *model) occTableKey(key string) bool {
 		s.table = false
 		m.redraw()
 	case "enter":
+		if s.oFocus == tableCapacity {
+			if gs := s.groups(); len(gs) > 0 {
+				m.showGroup(gs[min(s.oSel[tableCapacity], len(gs)-1)])
+			}
+			return true
+		}
 		if s.oFocus == tableStations {
 			s.oFocus = tablePlatforms
 			return true

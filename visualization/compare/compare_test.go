@@ -231,3 +231,47 @@ func TestBench(t *testing.T) {
 		t.Error("a total compares though the trains changed")
 	}
 }
+
+func TestGroupsLineUpByName(t *testing.T) {
+	a := &report.Report{Utilization: report.Utilization{Capacity: []report.GroupCapacity{
+		{Name: "TPJ", Kind: report.GroupStation}, {Name: "TPJ–PDKT", Kind: report.GroupSection},
+	}}}
+	b := &report.Report{Utilization: report.Utilization{Capacity: []report.GroupCapacity{
+		{Name: "TPJ–PDKT", Kind: report.GroupSection}, {Name: "JCT", Kind: report.GroupJunction},
+	}}}
+	rows := Groups([]*report.Report{a, b})
+	if len(rows) != 3 || rows[0].Name != "TPJ" || rows[1].Name != "TPJ–PDKT" || rows[2].Name != "JCT" {
+		t.Fatalf("rows %+v", rows)
+	}
+	if rows[0].Caps[1] != nil || rows[1].Caps[0] == nil || rows[1].Caps[1] == nil || rows[2].Caps[0] != nil {
+		t.Errorf("rows not lined up: %+v", rows)
+	}
+	if Groups([]*report.Report{{}, {}}) != nil {
+		t.Error("groups without capacity")
+	}
+}
+
+func TestLineCapacityFigures(t *testing.T) {
+	fig := func(day float64, sec string) *report.LineFigure {
+		return &report.LineFigure{Section: sec, MaxCapacity: report.MaxCapacity{PerDay: 2 * day, UsablePerDay: day}}
+	}
+	a := &report.Report{Utilization: report.Utilization{LineCapacity: &report.LineCapacity{Run: fig(100, "A–B"), Headway: fig(80, "A–B")}}}
+	b := &report.Report{Utilization: report.Utilization{LineCapacity: &report.LineCapacity{Run: fig(90, "B–C"), Headway: fig(80, "A–B")}}}
+	figs := Figures([]*report.Report{a, b}, []Kind{SameSchedule, SameSchedule})
+	run, ok := Find(figs, "line_cap_run")
+	if !ok {
+		t.Fatal("no line capacity figure")
+	}
+	if d, ok := run.Delta(1); !ok || d != -10 || run.Verdict(1) >= 0 {
+		t.Errorf("Δ %g (%v), verdict %d; want -10, worse", d, ok, run.Verdict(1))
+	}
+	if txt := run.Text(1); !strings.Contains(txt, "B–C") {
+		t.Errorf("text %q lacks the section", txt)
+	}
+	if ir, ok := Find(figs, "line_cap_ir"); !ok || ir.Verdict(1) != 0 {
+		t.Errorf("IR figure %+v", ir)
+	}
+	if _, ok := Find(Figures([]*report.Report{{}, {}}, []Kind{SameSchedule, SameSchedule}), "line_cap_run"); ok {
+		t.Error("a line capacity figure without capacity")
+	}
+}

@@ -211,7 +211,8 @@ func (m *model) options() schematic.Options {
 	opt := schematic.Options{Level: s.Level, Zoom: s.Zoom, Selected: m.selectedTrain()}
 	switch {
 	case m.page == pageOccupancy:
-		opt.Selected, opt.Heat = "", m.st.heat()
+		opt.Selected = ""
+		opt.Heat, opt.StationNotes = m.st.occHeat()
 		if m.st.focus != "" {
 			opt.Marks = map[string]schematic.Mark{m.st.focus: schematic.MarkSelected}
 		}
@@ -748,7 +749,7 @@ func (m *model) render() string {
 	body := m.frame.View(m.x, m.y, pw, ph, true)
 	switch m.page {
 	case pageOccupancy:
-		title = fmt.Sprintf("occupancy · %s · %s, zoom %d", metrics[m.st.metric].name, s.Level, s.Zoom)
+		title = fmt.Sprintf("occupancy · %s · %s, zoom %d", m.st.metricName(), s.Level, s.Zoom)
 	case pageDelay:
 		title = fmt.Sprintf("delay · stations by %s · blocks by delay gained · %s, zoom %d", delayMetrics[m.st.dMetric].name, s.Level, s.Zoom)
 	}
@@ -1100,9 +1101,17 @@ func (m *model) keys() (own, shared string) {
 	case m.page == pageDelay && m.st.rep != nil:
 		keys = " ↑↓ row  tab table  pgup/pgdn page  enter show  c sort  b filter  v schematic"
 	case m.page == pageOccupancy && m.st.rep != nil && m.st.table:
-		keys = " ↑↓ row  tab table  pgup/pgdn page  enter show  c sort  t throats  v causes"
+		keys = " ↑↓ row  tab table  pgup/pgdn page  enter show  c sort  t throats"
+		if m.st.hasPlan() {
+			keys += "  p run/plan"
+		}
+		keys += "  v causes"
 	case m.page == pageOccupancy && m.st.rep != nil:
-		keys = " +/- zoom  hjkl pan  0 fit  / station  m metric  v tables"
+		keys = " +/- zoom  hjkl pan  0 fit  / station  m metric"
+		if m.st.capacity && m.st.hasPlan() {
+			keys += "  p run/plan"
+		}
+		keys += "  v tables"
 		if m.st.focus != "" {
 			keys += "  esc let go of the track"
 		}

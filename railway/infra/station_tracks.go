@@ -82,6 +82,12 @@ func (stn *Station) Lines() []ids.TrackID {
 	return slices.SortedFunc(maps.Keys(stn.mainFor), ids.TrackID.Compare)
 }
 
+// PlatformsFrom returns the platform tracks a train entering the station
+// over the running line line can reach, sorted. Requires Finalize.
+func (stn *Station) PlatformsFrom(line ids.TrackID) []ids.TrackID {
+	return stn.reaches[line]
+}
+
 // MainLinesOf returns the running lines the platform track is the main line
 // for, sorted. Requires Finalize.
 func (stn *Station) MainLinesOf(track ids.TrackID) []ids.TrackID {
@@ -128,10 +134,13 @@ func (w *World) buildStationTracks() {
 			}
 		}
 		stn.mainRoute = map[ids.TrackID][]ids.TrackID{}
+		stn.reaches = map[ids.TrackID][]ids.TrackID{}
 		for _, entry := range entries {
 			if pf, route := w.mainLineFrom(stn, entry); pf != nil {
 				stn.mainFor[entry.Via.Track.Id] = pf
 				stn.mainRoute[entry.Via.Track.Id] = route
+				times, _ := w.quickestToPlatforms(stn, entry, 0)
+				stn.reaches[entry.Via.Track.Id] = slices.SortedFunc(maps.Keys(times), ids.TrackID.Compare)
 			}
 		}
 

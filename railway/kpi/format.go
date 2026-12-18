@@ -62,7 +62,86 @@ func Print(w io.Writer, title string, r *Report) error {
 	if _, err := fmt.Fprintf(w, "  platform tracks occupied: %s\n", strings.Join(parts, ", ")); err != nil {
 		return err
 	}
+	if err := printCapacity(w, u); err != nil {
+		return err
+	}
 	return printStations(w, r.StationDelays)
+}
+
+// printCapacity is the UIC 406 capacity consumption of each group the
+// trains used, as run and as planned, against its limits.
+func printCapacity(w io.Writer, u Utilization) error {
+	if len(u.Capacity) == 0 {
+		return nil
+	}
+	fmt.Fprintf(w, "  capacity consumption (UIC 406), peak %g min and daily:\n", u.PeakMin)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
+	fmt.Fprintln(tw, "    group\tkind\ttrains\trun peak\tfrom\trun daily\tplan peak\tplan daily\tlimit\t\trun max/usable\tplan max/usable\tIR max/usable\t")
+	for _, g := range u.Capacity {
+		if g.Run.Trains == 0 && (g.Plan == nil || g.Plan.Trains == 0) {
+			continue
+		}
+		plan := "-\t-"
+		if g.Plan != nil {
+			plan = fmt.Sprintf("%.0f%%\t%.0f%%", g.Plan.PeakPct, g.Plan.DailyPct)
+		}
+		limit, over := "-", ""
+		if g.Limit != nil {
+			limit = fmt.Sprintf("%.0f/%.0f%%", g.Limit.PeakPct, g.Limit.DailyPct)
+			if g.Run.Over(g.Limit) || g.Plan != nil && g.Plan.Over(g.Limit) {
+				over = "over"
+			}
+		}
+		planMax, ir := "-", "-"
+		if g.Plan != nil {
+			planMax = perDay(g.Plan.Max)
+		}
+		if g.Headway != nil {
+			ir = perDay(&g.Headway.MaxCapacity)
+		}
+		name := g.Name
+		if len(g.Via) > 0 {
+			name += " via " + strings.Join(g.Via, ", ")
+		}
+		fmt.Fprintf(tw, "    %s\t%s\t%d\t%.0f%%\t%s\t%.0f%%\t%s\t%s\t%s\t%s\t%s\t%s\t\n",
+			name, g.Kind, g.Run.Trains, g.Run.PeakPct, clock(g.Run.PeakFromMin), g.Run.DailyPct, plan, limit, over,
+			perDay(g.Run.Max), planMax, ir)
+	}
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	lc := u.LineCapacity
+	if lc == nil {
+		return nil
+	}
+	fmt.Fprintln(w, "  line capacity, trains a day usable (max), the lowest section:")
+	for _, f := range []struct {
+		label string
+		fig   *LineFigure
+	}{{"as run (UIC 406)", lc.Run}, {"as planned (UIC 406)", lc.Plan}, {"IR headway", lc.Headway}} {
+		if f.fig != nil {
+			fmt.Fprintf(w, "    %-21s %.0f/day (%.0f max), %.1f/h  %s\n", f.label, f.fig.UsablePerDay, f.fig.PerDay, f.fig.UsablePerHour, f.fig.Section)
+		}
+	}
+	return nil
+}
+
+// perDay is a maximum capacity as max/usable trains a day, - if none.
+func perDay(m *MaxCapacity) string {
+	if m == nil {
+		return "-"
+	}
+	return fmt.Sprintf("%.0f/%.0f", m.PerDay, m.UsablePerDay)
+}
+
+// clock is a time in minutes from midnight as hh:mm, past a day as +1d.
+func clock(min float64) string {
+	m := int(min + 0.5)
+	s := fmt.Sprintf("%02d:%02d", m/60%24, m%60)
+	if d := m / 1440; d > 0 {
+		s += fmt.Sprintf("+%dd", d)
+	}
+	return s
 }
 
 // printStations is the delay at each station: how many calls were on time,

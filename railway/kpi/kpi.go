@@ -45,6 +45,8 @@ type Config struct {
 	// ParetoPct is the share of the minutes, in percent, trainviz's Pareto
 	// charts mark off their vital few at.
 	ParetoPct float64 `json:"pareto_pct,omitempty"`
+	// UIC406 is the capacity consumption's settings; nil to measure none.
+	UIC406 *UIC406 `json:"uic406,omitempty"`
 }
 
 // The report's types live in package report, which the viewers read it
@@ -67,6 +69,13 @@ type (
 	BlockDelay   = report.BlockDelay
 	Loss         = report.Loss
 	Share        = report.Share
+	Capacity     = report.GroupCapacity
+	Consumption  = report.Consumption
+	Limits       = report.Limits
+	MaxCapacity  = report.MaxCapacity
+	Headway      = report.Headway
+	LineCapacity = report.LineCapacity
+	LineFigure   = report.LineFigure
 )
 
 // Track kinds and wait kinds, as in package report.
@@ -74,6 +83,7 @@ const (
 	KindBlock    = report.KindBlock
 	KindPlatform = report.KindPlatform
 	KindThroat   = report.KindThroat
+	KindJunction = report.KindJunction
 
 	WaitEntry   = report.WaitEntry
 	WaitSignal  = report.WaitSignal
@@ -137,6 +147,11 @@ func (c Config) Validate() error {
 	}
 	if !(c.ParetoPct > 0 && c.ParetoPct <= 100) {
 		return errors.New("kpi: pareto_pct must be over 0 and at most 100")
+	}
+	if c.UIC406 != nil {
+		if err := c.UIC406.Validate(); err != nil {
+			return err
+		}
 	}
 	return errors.Join(
 		validateBands("capacity_color_band", "over_pct", len(c.CapacityColorBand), func(i int) (float64, string, string) {
@@ -261,6 +276,9 @@ func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
 
 	attr.splitOccupancy(&r.Utilization, c, pieces, opts.Free)
 	attr.blockSections(&r.Utilization, trains)
+	if opts.Config.UIC406 != nil {
+		capacity(&r.Utilization, opts.Config.UIC406, c, end, opts.Free, s.World(), attr.names)
+	}
 	if opts.Free != nil {
 		r.StationDelays = stationDelays(r.PerTrain, r.Utilization.Stations, opts.Config)
 		r.BlockDelays = blockDelays(s.World(), trains, opts.Free, r.Utilization.Tracks)

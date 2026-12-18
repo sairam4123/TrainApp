@@ -20,6 +20,11 @@ type FreeRun struct {
 	// Occupied is how long it occupied each track, by id: from its front
 	// entering to its rear leaving.
 	Occupied map[string]float64 `json:"occupied,omitempty"`
+
+	// occs are its occupations alone, open ones closed at end: the planned
+	// blocking times capacity is measured by.
+	occs []occupation
+	end  float64
 }
 
 // FreeCall is a free-running train at one point of its schedule: when it
@@ -74,7 +79,8 @@ func FreeRunning(world *infra.World, prio *sim.PriorityConfig, trains []*ops.Tra
 		}
 		sched := alone.Schedule()
 		entry, exit := sched[0].ArrTime, sched[len(sched)-1].ActDeptTime
-		fr := FreeRun{EntryMin: entry, ExitMin: exit, JourneyMin: exit - entry, Occupied: map[string]float64{}}
+		fr := FreeRun{EntryMin: entry, ExitMin: exit, JourneyMin: exit - entry, Occupied: map[string]float64{},
+			occs: coll.occs, end: s.CurTime()}
 		for _, o := range coll.occs {
 			enter, _, leave := o.span(s.CurTime())
 			fr.Occupied[o.track.Id.String()] += leave - enter

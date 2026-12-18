@@ -20,6 +20,7 @@ type Station struct {
 	area      map[ids.TrackID]struct{}
 	mainFor   map[ids.TrackID]*Platform     // running line -> its main line
 	mainRoute map[ids.TrackID][]ids.TrackID // running line -> the way onto its main line
+	reaches   map[ids.TrackID][]ids.TrackID // running line -> the platform tracks it reaches
 	class     map[ids.TrackID]TrackClass
 	// a train can run through it; see RunsThrough
 	runsThrough bool

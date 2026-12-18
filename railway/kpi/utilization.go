@@ -3,6 +3,7 @@ package kpi
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"trainapp/railway/ids"
 	"trainapp/railway/infra"
 )
@@ -29,6 +30,91 @@ func places(w *infra.World) map[ids.TrackID]place {
 	return out
 }
 
+// junctions finds the junctions on the line: the tracks of switches and
+// diamonds outside every station's area (pl), with the code of the
+// junction each is part of. Tracks of switch blocks that share a block or
+// a point are one junction. It is named by the code its points carry most
+// ("Jn" points, a junction's own, counting most), station codes aside; by
+// its first switch block's id if they carry none.
+func junctions(w *infra.World, pl map[ids.TrackID]place) map[ids.TrackID]string {
+	stations := map[ids.StnCode]bool{}
+	for _, stn := range w.ListStations() {
+		stations[stn.Code] = true
+	}
+	// union-find over the junction tracks
+	parent := map[ids.TrackID]ids.TrackID{}
+	var find func(ids.TrackID) ids.TrackID
+	find = func(id ids.TrackID) ids.TrackID {
+		if p := parent[id]; p != id {
+			parent[id] = find(p)
+		}
+		return parent[id]
+	}
+	union := func(a, b ids.TrackID) { parent[find(a)] = find(b) }
+	edges := map[ids.TrackID]*infra.GraphEdge{}
+	block := map[ids.TrackID]string{}
+	for _, sb := range w.ListSwitchBlocks() {
+		var first *ids.TrackID
+		for _, e := range sb.ListManagedEdges() {
+			id := e.Track.Id
+			if _, inStn := pl[id]; inStn {
+				continue
+			}
+			if _, ok := parent[id]; !ok {
+				parent[id] = id
+				edges[id] = e
+				block[id] = sb.Id
+			}
+			if first == nil {
+				first = &id
+			}
+			union(id, *first)
+		}
+	}
+	byPoint := map[*infra.TrackPoint]ids.TrackID{}
+	for id, e := range edges {
+		for _, pt := range []*infra.TrackPoint{e.From, e.To} {
+			if other, ok := byPoint[pt]; ok {
+				union(id, other)
+			} else {
+				byPoint[pt] = id
+			}
+		}
+	}
+	votes := map[ids.TrackID]map[ids.StnCode]int{}
+	fallback := map[ids.TrackID]string{}
+	for id, e := range edges {
+		root := find(id)
+		if votes[root] == nil {
+			votes[root] = map[ids.StnCode]int{}
+		}
+		for _, pt := range []*infra.TrackPoint{e.From, e.To} {
+			if code := pt.Id.StnCode; code != "" && !stations[code] {
+				n := 1
+				if pt.Id.Type == "Jn" {
+					n = 10
+				}
+				votes[root][code] += n
+			}
+		}
+		if f, ok := fallback[root]; !ok || block[id] < f {
+			fallback[root] = block[id]
+		}
+	}
+	out := map[ids.TrackID]string{}
+	for id := range edges {
+		root := find(id)
+		name, best := strings.ToUpper(fallback[root]), 0
+		for code, n := range votes[root] {
+			if n > best || n == best && code.String() < name {
+				name, best = code.String(), n
+			}
+		}
+		out[id] = name
+	}
+	return out
+}
+
 // utilization works out the tracks' use from the occupations, with any
 // still open closed at end. trains are the train numbers in the order they
 // were added, which orders the tracks (lineOrder).
@@ -45,6 +131,7 @@ func (c *Collector) utilization(w *infra.World, end float64, trains []string) Ut
 	window := u.ToMin - u.FromMin
 
 	pl := places(w)
+	jn := junctions(w, pl)
 	byTrack := map[ids.TrackID]*TrackUse{}
 	tracks := w.TrackGraph.ListTracks()
 	for _, trk := range tracks {
@@ -52,6 +139,9 @@ func (c *Collector) utilization(w *infra.World, end float64, trains []string) Ut
 		tu := &TrackUse{Track: trk.String(), Kind: cmp.Or(p.kind, KindBlock), Pf: p.pf}
 		if p.stn != nil {
 			tu.Stn = p.stn.Code.String()
+		}
+		if code, ok := jn[trk.Id]; ok {
+			tu.Kind, tu.Stn = KindJunction, code
 		}
 		byTrack[trk.Id] = tu
 	}

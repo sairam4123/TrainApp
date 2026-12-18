@@ -241,7 +241,8 @@ func printPage(m *model, d *schematic.Diagram, p page, pr printOptions, w int) {
 		m.st.plain, m.st.oFocus = true, -1
 		lines = m.st.occTablePage(w, 0)
 	default:
-		color = pr.output(d, schematic.Options{Heat: m.st.heat()})
+		heat, notes := m.st.occHeat()
+		color = pr.output(d, schematic.Options{Heat: heat, StationNotes: notes})
 		fmt.Println()
 		lines = m.st.sideLines(40, 0)
 	}

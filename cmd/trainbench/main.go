@@ -224,7 +224,7 @@ func main() {
 // the widest threshold's.
 var diffColumns = []struct{ key, head string }{
 	{"finished", "done"}, {"delay_total", "delay"}, {"delay_mean", "mean"}, {"delay_weighted", "weighted"}, {"on_time", "punctual"},
-	{"reactionary", "reactionary"}, {"wait_total", "wait"}, {"holds", "holds"}, {"block_occ_mean", "block occ"}, {"standing", "in section"}, {"wall", "wall"},
+	{"reactionary", "reactionary"}, {"wait_total", "wait"}, {"holds", "holds"}, {"block_occ_mean", "block occ"}, {"cap_section_peak", "critical section"}, {"cap_node_peak", "critical node"}, {"line_cap_run", "line capacity"}, {"standing", "in section"}, {"wall", "wall"},
 }
 
 // printDiff prints the runs in both files a row each: each figure in the
@@ -317,7 +317,7 @@ func printTable(w *os.File, results []result) error {
 		}
 	}
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintf(tw, "scenario\trule\tdone\tdelay\tmean\tweighted\tpunctual <=%s\treactionary\tworst\twait\tlongest wait\tholds\tblock occ\tin section\twall\t\n",
+	fmt.Fprintf(tw, "scenario\trule\tdone\tdelay\tmean\tweighted\tpunctual <=%s\treactionary\tworst\twait\tlongest wait\tholds\tblock occ\tcritical section run/plan\tcritical node run/plan\tline capacity run/plan/IR\tin section\twall\t\n",
 		strings.Join(within, "/"))
 	for _, r := range results {
 		rep := r.Report
@@ -346,13 +346,50 @@ func printTable(w *os.File, results []result) error {
 		}
 		b := rep.Utilization.Blocks
 		row = append(row, fmt.Sprintf("%.1f", rep.WaitMin), longest, fmt.Sprint(rep.Holds),
-			fmt.Sprintf("%.0f%%", 100*b.MeanOccupancy), fmt.Sprintf("%.1f", b.StandingMin), fmt.Sprintf("%.1fs", r.WallSec))
+			fmt.Sprintf("%.0f%%", 100*b.MeanOccupancy), critical(rep, report.GroupSection), critical(rep, "node"), lineCapacity(rep),
+			fmt.Sprintf("%.1f", b.StandingMin), fmt.Sprintf("%.1fs", r.WallSec))
 		if r.Err != "" {
 			row = append(row, "error: "+r.Err)
 		}
 		fmt.Fprintln(tw, strings.Join(row, "\t")+"\t")
 	}
 	return tw.Flush()
+}
+
+// critical is the UIC 406 critical group of kind ("node" for stations
+// and junctions): its name and peak as run and as planned; "-" without
+// capacity.
+func critical(rep *kpi.Report, kind string) string {
+	g := rep.Utilization.Critical(kind)
+	if g == nil {
+		return "-"
+	}
+	plan := "-"
+	if g.Plan != nil {
+		plan = fmt.Sprintf("%.0f", g.Plan.PeakPct)
+	}
+	return fmt.Sprintf("%s %.0f/%s%%", g.Name, g.Run.PeakPct, plan)
+}
+
+// lineCapacity is the line's usable trains a day by consumption as run
+// and as planned, and by IR's headway, with the section that sets the
+// first; "-" without capacity.
+func lineCapacity(rep *kpi.Report) string {
+	lc := rep.Utilization.LineCapacity
+	if lc == nil {
+		return "-"
+	}
+	fig := func(f *report.LineFigure) string {
+		if f == nil {
+			return "-"
+		}
+		return fmt.Sprintf("%.0f", f.UsablePerDay)
+	}
+	s := fig(lc.Run) + "/" + fig(lc.Plan) + "/" + fig(lc.Headway)
+	if lc.Run != nil {
+		s += " " + lc.Run.Section
+	}
+	return s
 }
 
 func reactionary(rep *kpi.Report) string {

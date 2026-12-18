@@ -72,7 +72,13 @@ func (m *model) kpiKey(key string) bool {
 	}
 	switch key {
 	case "m":
-		s.metric = (s.metric + 1) % len(metrics)
+		s.nextMetric()
+	case "p":
+		if !s.capacity || !s.hasPlan() {
+			m.note = "p shows capacity as planned: m to the capacity metric, from a run with free-running times"
+			return true
+		}
+		s.plan = !s.plan
 	case "v":
 		s.table = true
 		s.focus = ""

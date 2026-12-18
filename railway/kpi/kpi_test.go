@@ -349,3 +349,56 @@ func TestLatenessAtEachStation(t *testing.T) {
 		}
 	}
 }
+
+func uic406() *kpi.UIC406 {
+	return &kpi.UIC406{PeakMin: 120, MaxSetupMin: 2, LineType: "mixed", Limits: map[string]kpi.Limits{
+		"mixed": {PeakPct: 75, DailyPct: 60}, "node": {PeakPct: 75, DailyPct: 60},
+	}}
+}
+
+func TestCapacityOfFollowingTrains(t *testing.T) {
+	cfg := kpi.DefaultConfig()
+	cfg.UIC406 = uic406()
+	r := measureWith(t, cfg, nil, upTrain("A", 1), upTrain("B", 2))
+	u := r.Utilization
+	if len(u.Capacity) == 0 || u.PeakMin != 120 {
+		t.Fatalf("capacity %+v, peak %g min", u.Capacity, u.PeakMin)
+	}
+	byName := map[string]kpi.Capacity{}
+	for _, g := range u.Capacity {
+		byName[g.Name] = g
+	}
+	for _, name := range []string{"TPJ→PDKT", "PDKT→KKDI", "TPJ", "PDKT", "KKDI"} {
+		g, ok := byName[name]
+		switch {
+		case !ok:
+			t.Errorf("no group %s in %v", name, u.Capacity)
+		case g.Run.Trains != 2 || g.Plan == nil || g.Plan.Trains != 2:
+			t.Errorf("%s: run %+v, plan %+v, want both trains in each", name, g.Run, g.Plan)
+		case g.Limit == nil || g.Limit.PeakPct != 75:
+			t.Errorf("%s: limit %+v", name, g.Limit)
+		case !(g.Run.PeakPct > 0) || g.Run.PeakPct > 100:
+			t.Errorf("%s: run peak %.1f%%", name, g.Run.PeakPct)
+		case !(g.Run.DailyPct > 0) || g.Run.DailyPct > g.Run.PeakPct || g.Run.WindowMin != 1440:
+			t.Errorf("%s: daily %.2f%% over %g min, peak %.1f%%", name, g.Run.DailyPct, g.Run.WindowMin, g.Run.PeakPct)
+		}
+	}
+	// the block holds one train at a time: compressed, the two take twice
+	// the one's blocking time
+	sec := byName["TPJ→PDKT"]
+	if want := sec.Run.PeakPct; want < 2*30.0/120*100*0.9 {
+		t.Errorf("TPJ→PDKT run peak %.1f%%, want about two 30-min runs over 120 min", want)
+	}
+	for _, tu := range u.Tracks {
+		if tu.Entries > 0 && tu.Group == "" {
+			t.Errorf("%s (%s) has no group", tu.Track, tu.Kind)
+		}
+	}
+}
+
+func TestNoCapacityWithoutSettings(t *testing.T) {
+	r := measure(t, nil, upTrain("A", 1))
+	if len(r.Utilization.Capacity) != 0 {
+		t.Errorf("capacity %+v without uic406 settings", r.Utilization.Capacity)
+	}
+}

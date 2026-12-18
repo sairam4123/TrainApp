@@ -333,6 +333,33 @@ func Tracks(reps []*report.Report) []TrackRow {
 	return out
 }
 
+// GroupRow is one capacity group (a line section, station or junction) in
+// each run; nil where a run does not measure it.
+type GroupRow struct {
+	Name, Kind string
+	Caps       []*report.GroupCapacity
+}
+
+// Groups lines up the runs' capacity groups by name, in the baseline's
+// line order; nil if no run measures capacity.
+func Groups(reps []*report.Report) []GroupRow {
+	var out []GroupRow
+	at := map[string]int{}
+	for i, r := range reps {
+		for j := range r.Utilization.Capacity {
+			g := &r.Utilization.Capacity[j]
+			k, ok := at[g.Name]
+			if !ok {
+				k = len(out)
+				at[g.Name] = k
+				out = append(out, GroupRow{Name: g.Name, Kind: g.Kind, Caps: make([]*report.GroupCapacity, len(reps))})
+			}
+			out[k].Caps[i] = g
+		}
+	}
+	return out
+}
+
 // WaitPlace is the waits at one place, of one kind, in each run: how many,
 // by how many trains, and how many minutes.
 type WaitPlace struct {

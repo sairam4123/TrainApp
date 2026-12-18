@@ -56,6 +56,8 @@ const (
 	tableStations
 	tablePlatforms
 	tableThroats
+	tableCapacity // the capacity groups, first when the report has them
+	occTableCount
 )
 
 // stats are the KPI pages' data and where each page is.
@@ -77,16 +79,18 @@ type stats struct {
 	dc       causesView
 
 	// the occupancy page
-	metric  int  // into metrics
-	table   bool // the tables rather than the schematic
-	oSort   int  // into occSorts
-	oFocus  int  // tableBlocks to tableThroats
-	oSel    [4]int
-	oOff    [4]int
-	throats bool   // list the throats too
-	focus   string // track id picked out on the schematic
-	oCauses bool   // the causes view rather than the schematic
-	oc      causesView
+	metric   int  // into metrics, unless capacity
+	capacity bool // UIC 406 capacity, the default where the report has it
+	plan     bool // capacity as planned rather than as run
+	table    bool // the tables rather than the schematic
+	oSort    int  // into occSorts
+	oFocus   int  // tableBlocks to tableCapacity
+	oSel     [occTableCount]int
+	oOff     [occTableCount]int
+	throats  bool   // list the throats too
+	focus    string // track id picked out on the schematic
+	oCauses  bool   // the causes view rather than the schematic
+	oc       causesView
 
 	plain bool // printed: no row picked out
 }
@@ -106,6 +110,10 @@ func newStats(missing string) *stats {
 // set takes in the run's KPIs; the world names the tracks they are kept by.
 func (s *stats) set(r *report.Report, rep *replay) {
 	s.rep, s.trackID = r, map[string]string{}
+	s.capacity = s.hasCapacity()
+	if s.capacity {
+		s.oFocus = tableCapacity
+	}
 	for id, name := range rep.trackName {
 		s.trackID[name] = id
 	}

@@ -124,6 +124,7 @@ const (
 	coBlocks = iota
 	coStations
 	coThroats
+	coCapacity // the capacity groups, first when a run has them
 	coTables
 )
 
@@ -146,7 +147,8 @@ type cmpModel struct {
 	causes   []compare.CauseRow
 	trains   []compare.TrainRow
 	stations []compare.StationRow
-	shared   []string // on different worlds, the stations they share
+	groups   []compare.GroupRow // the capacity groups; nil unless on one world and measured
+	shared   []string           // on different worlds, the stations they share
 	places   []*compare.WaitPlace
 	tracks   []compare.TrackRow
 
@@ -262,12 +264,13 @@ func (m *cmpModel) refresh() {
 	m.figs = compare.Figures(m.reps, m.kinds)
 	m.causes = compare.Causes(m.reps)
 	slices.SortStableFunc(m.causes, func(a, b compare.CauseRow) int { return byDelta(a.Min, b.Min) })
-	m.trains, m.places, m.tracks, m.shared = nil, nil, nil, nil
+	m.trains, m.places, m.tracks, m.shared, m.groups = nil, nil, nil, nil, nil
 	if m.oneWorld {
 		m.trains = compare.Trains(m.reps)
 		m.places = compare.WaitPlaces(m.reps)
 		slices.SortStableFunc(m.places, func(a, b *compare.WaitPlace) int { return byDelta(a.Min, b.Min) })
 		m.tracks = compare.Tracks(m.reps)
+		m.groups = compare.Groups(m.reps)
 		m.stations = compare.Stations(m.reps, nil)
 	} else {
 		m.shared = compare.SharedStations(ws)

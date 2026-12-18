@@ -8,6 +8,7 @@ const (
 	KindBlock    = "block"    // a running line between stations, outside every station's area
 	KindPlatform = "platform" // a station's platform track, loops and main lines alike
 	KindThroat   = "throat"   // any other track in a station's area: points and approaches
+	KindJunction = "junction" // a switch or diamond of a junction on the line, outside every station's area
 )
 
 // Utilization is how much of the run each track was occupied, from the
@@ -22,6 +23,136 @@ type Utilization struct {
 	// Bands are the profile's capacity_color_band, lowest first, which
 	// trainviz colours the tracks by.
 	Bands []CapacityBand `json:"capacity_color_band,omitempty"`
+	// Capacity is the UIC 406 capacity consumption of each line section,
+	// station and junction, in line order; empty if the profile has no
+	// kpi.uic406 section. PeakMin is its peak window's length.
+	Capacity []GroupCapacity `json:"capacity,omitempty"`
+	PeakMin  float64         `json:"peak_min,omitempty"`
+	// LineCapacity is the line's capacity: the lowest section's, by each
+	// method and view. Nil without capacity groups.
+	LineCapacity *LineCapacity `json:"line_capacity,omitempty"`
+}
+
+// Kinds of capacity group.
+const (
+	GroupSection  = "section"  // a line section: the blocks of one running line between two stations
+	GroupStation  = "station"  // a station's area: its throats and platform tracks
+	GroupJunction = "junction" // a junction's switches and diamonds
+)
+
+// On single line a section group runs from one crossing station to the
+// next: a station where opposing trains can cross, with two platform tracks
+// its line's trains can use, or an end of the line. It holds the blocks
+// and the station tracks of every station between, which are only block
+// points (Via). On double line every station ends a section.
+
+// GroupCapacity is the UIC 406 capacity consumption of one group of tracks:
+// the trains' blocking times on it, compressed as tightly as they go, over
+// a window. Run is measured from the run as it went, Plan from each train's
+// run alone (nil without free-running times). Limit is the profile's for
+// the group's kind, nil if it gives none.
+type GroupCapacity struct {
+	Name string `json:"name"` // a section as Loss.At, or its crossing stations; else the station's or junction's code
+	Kind string `json:"kind"` // GroupSection, GroupStation or GroupJunction
+	// Via are the stations a section runs through that are not crossing
+	// stations, in line order; their tracks are in the section's.
+	Via    []string     `json:"via,omitempty"`
+	Tracks []string     `json:"tracks"`
+	Run    Consumption  `json:"run"`
+	Plan   *Consumption `json:"plan,omitempty"`
+	Limit  *Limits      `json:"limit,omitempty"`
+	// Headway is IR's line capacity of a section, from its slowest
+	// train's headway; nil for nodes, and without free-running times or
+	// the profile's efficiency.
+	Headway *Headway `json:"headway,omitempty"`
+}
+
+// MaxCapacity is how many trains a group could carry at most: at 100% of
+// the window (PerDay, PerHour) and at what is usable, the profile's limit
+// or efficiency (Usable…; 0 without one).
+type MaxCapacity struct {
+	PerDay        float64 `json:"per_day"`
+	PerHour       float64 `json:"per_hour"`
+	UsablePerDay  float64 `json:"usable_per_day"`
+	UsablePerHour float64 `json:"usable_per_hour"`
+}
+
+// Headway is a section's capacity after IR (Scott's formula): 1440 min, or
+// 60, over the headway of its slowest train, its solo staircase compressed
+// against a copy of itself; usable at the profile's efficiency factor.
+type Headway struct {
+	Train      string  `json:"train"`
+	HeadwayMin float64 `json:"headway_min"`
+	MaxCapacity
+}
+
+// LineCapacity is the lowest usable section capacity by each method: from
+// the consumption as run (Run) and as planned (Plan), and from the
+// headway. Each is nil where no section has one.
+type LineCapacity struct {
+	Run     *LineFigure `json:"run,omitempty"`
+	Plan    *LineFigure `json:"plan,omitempty"`
+	Headway *LineFigure `json:"headway,omitempty"`
+}
+
+// LineFigure is the section that sets the line's capacity, and the figure.
+type LineFigure struct {
+	Section string `json:"section"`
+	MaxCapacity
+}
+
+// Consumption is how much of a window the compressed blocking times take.
+// The peak is the worst window of Utilization.PeakMin, from PeakFromMin;
+// the daily window is 1440 min from the first train's entry, or to the
+// last one's exit if that is later (WindowMin). Percentages, 0 to 100 and
+// more where the trains do not fit.
+type Consumption struct {
+	Trains      int     `json:"trains"`
+	PeakFromMin float64 `json:"peak_from_min"`
+	PeakPct     float64 `json:"peak_pct"`
+	DailyPct    float64 `json:"daily_pct"`
+	WindowMin   float64 `json:"window_min"`
+	// PeakTrains are the trains with blocking time in the peak window.
+	PeakTrains int `json:"peak_trains"`
+	// Max is how many trains of the same mix the group could carry: the
+	// trains over the share they take, a day from the daily window, an
+	// hour from the peak; nil with no trains.
+	Max *MaxCapacity `json:"max,omitempty"`
+}
+
+// Limits are the capacity consumption a group should stay within, in
+// percent.
+type Limits struct {
+	PeakPct  float64 `json:"peak_pct"`
+	DailyPct float64 `json:"daily_pct"`
+}
+
+// Over is whether c goes over the limits l, which may be nil.
+func (c Consumption) Over(l *Limits) bool {
+	return l != nil && (c.PeakPct > l.PeakPct+1e-9 || c.DailyPct > l.DailyPct+1e-9)
+}
+
+// Critical is the group of kind with the highest run peak against its
+// peak limit (or, without limits, the highest run peak); nil if none.
+// Kind "node" matches stations and junctions alike.
+func (u Utilization) Critical(kind string) *GroupCapacity {
+	var best *GroupCapacity
+	score := func(g *GroupCapacity) float64 {
+		if g.Limit != nil && g.Limit.PeakPct > 0 {
+			return g.Run.PeakPct / g.Limit.PeakPct
+		}
+		return g.Run.PeakPct / 100
+	}
+	for i := range u.Capacity {
+		g := &u.Capacity[i]
+		if g.Kind != kind && !(kind == "node" && g.Kind != GroupSection) {
+			continue
+		}
+		if best == nil || score(g) > score(best) {
+			best = g
+		}
+	}
+	return best
 }
 
 // Band is the band an occupancy, a share of the window, falls in, as an
@@ -58,7 +189,7 @@ type StationUse struct {
 // front reaches the far end, then standing until it leaves.
 type TrackUse struct {
 	Track         string  `json:"track"`
-	Kind          string  `json:"kind"` // KindBlock, KindPlatform or KindThroat
+	Kind          string  `json:"kind"` // KindBlock, KindPlatform, KindThroat or KindJunction
 	Stn           string  `json:"stn,omitempty"`
 	Pf            string  `json:"pf,omitempty"`
 	Entries       int     `json:"entries"`
@@ -72,6 +203,9 @@ type TrackUse struct {
 	// Section is the section a block is part of, named as Loss.At; empty
 	// for other tracks.
 	Section string `json:"section,omitempty"`
+	// Group is the capacity group the track is in (GroupCapacity.Name):
+	// its section, station or junction. Empty for a block no train ran.
+	Group string `json:"group,omitempty"`
 	// Split is what the occupied minutes went on, by cause: CauseFree and
 	// CauseDwell are needed, the rest lost. They sum to OccupiedMin.
 	Split []Share `json:"split,omitempty"`

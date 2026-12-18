@@ -235,6 +235,45 @@ func Figures(reps []*report.Report, kinds []Kind) []Figure {
 	add("block_occ_max", "busiest block", "line", Share, Neither, false, func(r *report.Report) Value { return val(r.Utilization.Blocks.MaxOccupancy) })
 	add("standing", "standing in section", "line", Minutes, Lower, false, func(r *report.Report) Value { return val(r.Utilization.Blocks.StandingMin) })
 	add("platform_occ_mean", "platform occupancy", "line", Share, Neither, false, func(r *report.Report) Value { return val(r.Utilization.Platforms.MeanOccupancy) })
+
+	if slices.ContainsFunc(reps, func(r *report.Report) bool { return r != nil && len(r.Utilization.Capacity) > 0 }) {
+		// UIC 406: the critical section's and node's peak, as run and as
+		// planned, named
+		critical := func(kind string, plan bool) func(*report.Report) Value {
+			return func(r *report.Report) Value {
+				g := r.Utilization.Critical(kind)
+				if g == nil || plan && g.Plan == nil {
+					return Value{}
+				}
+				c := g.Run
+				if plan {
+					c = *g.Plan
+				}
+				return Value{V: c.PeakPct / 100, OK: true, Text: fmt.Sprintf("%.0f%% %s", c.PeakPct, g.Name)}
+			}
+		}
+		add("cap_section_peak", "critical section peak", "line", Share, Neither, false, critical(report.GroupSection, false))
+		add("cap_section_plan", "critical section peak, planned", "line", Share, Neither, false, critical(report.GroupSection, true))
+		add("cap_node_peak", "critical node peak", "line", Share, Neither, false, critical("node", false))
+		add("cap_node_plan", "critical node peak, planned", "line", Share, Neither, false, critical("node", true))
+	}
+	if slices.ContainsFunc(reps, func(r *report.Report) bool { return r != nil && r.Utilization.LineCapacity != nil }) {
+		// the line's capacity: the lowest section's usable trains a day,
+		// by consumption as run and as planned, and by IR's headway
+		lineCap := func(of func(*report.LineCapacity) *report.LineFigure) func(*report.Report) Value {
+			return func(r *report.Report) Value {
+				lc := r.Utilization.LineCapacity
+				if lc == nil || of(lc) == nil {
+					return Value{}
+				}
+				f := of(lc)
+				return Value{V: f.UsablePerDay, OK: true, Text: fmt.Sprintf("%.0f/day %s", f.UsablePerDay, f.Section)}
+			}
+		}
+		add("line_cap_run", "line capacity, usable", "line", Count, Higher, false, lineCap(func(lc *report.LineCapacity) *report.LineFigure { return lc.Run }))
+		add("line_cap_plan", "line capacity, planned", "line", Count, Higher, false, lineCap(func(lc *report.LineCapacity) *report.LineFigure { return lc.Plan }))
+		add("line_cap_ir", "line capacity, IR", "line", Count, Higher, false, lineCap(func(lc *report.LineCapacity) *report.LineFigure { return lc.Headway }))
+	}
 	return out
 }
 

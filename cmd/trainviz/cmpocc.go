@@ -366,6 +366,93 @@ func (m *cmpModel) occStationsTable() table {
 	return t
 }
 
+// occCapacityTable is a row per capacity group: its UIC 406 peak and
+// daily consumption, as run and as planned, in each run, with the Δs
+// against A in points.
+func (m *cmpModel) occCapacityTable() table {
+	widths, right := []int{16, 9, 8}, []bool{false, false, true}
+	head := []string{" group", "kind", "limit"}
+	peakLimit := func(l report.Limits) float64 { return l.PeakPct }
+	dailyLimit := func(l report.Limits) float64 { return l.DailyPct }
+	figs := []struct {
+		name  string
+		of    func(*report.GroupCapacity) (float64, bool)
+		limit func(report.Limits) float64
+	}{
+		{"peak", func(g *report.GroupCapacity) (float64, bool) { return g.Run.PeakPct, true }, peakLimit},
+		{"daily", func(g *report.GroupCapacity) (float64, bool) { return g.Run.DailyPct, true }, dailyLimit},
+		{"pl pk", func(g *report.GroupCapacity) (float64, bool) {
+			if g.Plan == nil {
+				return 0, false
+			}
+			return g.Plan.PeakPct, true
+		}, peakLimit},
+		{"pl dy", func(g *report.GroupCapacity) (float64, bool) {
+			if g.Plan == nil {
+				return 0, false
+			}
+			return g.Plan.DailyPct, true
+		}, dailyLimit},
+	}
+	for k := range m.shown {
+		for _, f := range figs {
+			widths, right = append(widths, 7), append(right, true)
+			head = append(head, f.name+" "+letters[k])
+			if k > 0 {
+				widths, right = append(widths, 6), append(right, true)
+				head = append(head, "Δ")
+			}
+		}
+	}
+	t := table{header: cols(widths, right, head...), empty: " no capacity measured"}
+	for _, row := range m.groups {
+		limit := "—"
+		if a := row.Caps[0]; a != nil {
+			limit = limitText(a.Limit)
+		}
+		cells := []string{" " + row.Name, row.Kind, limit}
+		for k := range m.shown {
+			for _, f := range figs {
+				var v, va float64
+				ok, okA := false, false
+				if g := row.Caps[k]; g != nil {
+					v, ok = f.of(g)
+				}
+				if a := row.Caps[0]; a != nil {
+					va, okA = f.of(a)
+				}
+				cell := "—"
+				if ok {
+					cell = fmt.Sprintf("%.0f%%", v)
+					if l := row.Caps[k].Limit; l != nil && v > f.limit(*l)+1e-9 {
+						cell = colored("203", cell) // over the limit
+					}
+				}
+				cells = append(cells, cell)
+				if k > 0 {
+					cells = append(cells, delta(va/100, v/100, okA, ok, compare.Share, compare.Neither))
+				}
+			}
+		}
+		t.rows = append(t.rows, cols(widths, right, cells...))
+		t.faint = append(t.faint, row.Caps[0] == nil || row.Caps[0].Run.Trains == 0)
+	}
+	return t
+}
+
+// occCmpTables are the tables tab moves between, in order.
+func (m *cmpModel) occCmpTables() []int {
+	var out []int
+	if len(m.groups) > 0 {
+		out = append(out, coCapacity)
+	}
+	out = append(out, coBlocks, coStations)
+	if m.throats {
+		out = append(out, coThroats)
+	}
+	return out
+}
+
 func (m *cmpModel) occTablePage(w, h int) []string {
 	sel := func(tbl int) int {
 		if m.plain {
@@ -383,6 +470,13 @@ func (m *cmpModel) occTablePage(w, h int) []string {
 		title string
 		t     table
 	}{{coBlocks, "blocks · Δ against A" + by, blocks}, {coStations, "stations · Δ against A", stations}}
+	if len(m.groups) > 0 {
+		parts = append([]struct {
+			tbl   int
+			title string
+			t     table
+		}{{coCapacity, "capacity (UIC 406) · Δ against A, in points", m.occCapacityTable()}}, parts...)
+	}
 	if m.throats {
 		parts = append(parts, struct {
 			tbl   int
@@ -449,16 +543,15 @@ func (m *cmpModel) nextOther() {
 }
 
 func (m *cmpModel) occTableKey(key string) {
-	tables := coThroats
-	if m.throats {
-		tables = coTables
-	}
-	rows := map[int]int{coBlocks: len(m.occTracks(report.KindBlock)), coStations: len(m.stations), coThroats: len(m.occTracks(report.KindThroat))}
+	rows := map[int]int{coBlocks: len(m.occTracks(report.KindBlock)), coStations: len(m.stations), coThroats: len(m.occTracks(report.KindThroat)), coCapacity: len(m.groups)}
 	switch key {
-	case "tab":
-		m.oFocus = (m.oFocus + 1) % tables
-	case "shift+tab":
-		m.oFocus = (m.oFocus + tables - 1) % tables
+	case "tab", "shift+tab":
+		order := m.occCmpTables()
+		d := 1
+		if key == "shift+tab" {
+			d = len(order) - 1
+		}
+		m.oFocus = order[(max(slices.Index(order, m.oFocus), 0)+d)%len(order)]
 	case "c":
 		m.oSort = (m.oSort + 1) % len(occCmpSorts)
 		m.note = "by " + occCmpSorts[m.oSort]
@@ -478,15 +571,34 @@ func (m *cmpModel) occTableKey(key string) {
 
 // showTrack goes to the schematic, centred on the picked block or throat.
 func (m *cmpModel) showTrack() {
-	kind := map[int]string{coBlocks: report.KindBlock, coThroats: report.KindThroat}[m.oFocus]
-	if kind == "" {
+	var name string
+	if m.oFocus == coCapacity && len(m.groups) > 0 {
+		// the group's first track A's trains used
+		g := m.groups[min(m.oSel[coCapacity], len(m.groups)-1)].Caps[0]
+		if g == nil {
+			return
+		}
+		for _, tr := range g.Tracks {
+			for _, tu := range m.reps[0].Utilization.Tracks {
+				if name == "" && tu.Track == tr && tu.Entries > 0 {
+					name = tr
+				}
+			}
+		}
+	} else {
+		kind := map[int]string{coBlocks: report.KindBlock, coThroats: report.KindThroat}[m.oFocus]
+		if kind == "" {
+			return
+		}
+		rows := m.occTracks(kind)
+		if len(rows) == 0 {
+			return
+		}
+		name = rows[min(m.oSel[m.oFocus], len(rows)-1)].Track
+	}
+	if name == "" {
 		return
 	}
-	rows := m.occTracks(kind)
-	if len(rows) == 0 {
-		return
-	}
-	name := rows[min(m.oSel[m.oFocus], len(rows)-1)].Track
 	m.oTable = false
 	c := m.camera()
 	for id, n := range m.runs[m.shown[0]].rep.trackName {

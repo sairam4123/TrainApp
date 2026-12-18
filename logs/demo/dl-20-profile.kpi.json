@@ -134,7 +134,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf1E-tpjThE0",
@@ -147,7 +148,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf2",
@@ -161,7 +163,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf2E-tpjThE1",
@@ -174,7 +177,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf3",
@@ -189,6 +193,7 @@
           "running": 0.005697714568279897,
           "standing": 0.16537080800057014,
           "trains_per_hour": 0.2869225241098362,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -221,6 +226,7 @@
           "running": 0.002107073072822615,
           "standing": 0.006713987064170286,
           "trains_per_hour": 0.2869225241098362,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -241,6 +247,7 @@
           "running": 0.051279431114518936,
           "standing": 0.2957034783804325,
           "trains_per_hour": 2.5823027169885258,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -269,6 +276,7 @@
           "running": 0.04558171654623894,
           "standing": 0.19143470808608337,
           "trains_per_hour": 2.2953801928786897,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -292,6 +300,7 @@
           "running": 0.004113153828960142,
           "standing": 0.01884124574987954,
           "trains_per_hour": 2.2953801928786897,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -312,6 +321,7 @@
           "running": 0.019799285465288127,
           "standing": 0.047858677021520864,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -335,6 +345,7 @@
           "running": 0.0038256336547978706,
           "standing": 0.012006158426180321,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -354,7 +365,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf7E-tpjThE7",
@@ -367,7 +379,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf8",
@@ -381,7 +394,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf8E-tpjThE4",
@@ -394,7 +408,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf9",
@@ -408,7 +423,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf9E-tpjThE0",
@@ -421,7 +437,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjSd1",
@@ -434,7 +451,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjSd1E-tpjThE5",
@@ -447,7 +465,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjSd2",
@@ -460,7 +479,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjSd2E-tpjThE4",
@@ -473,7 +493,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjSt1",
@@ -486,7 +507,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjSt1E-tpjThE6",
@@ -499,7 +521,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjThE0-tpjThE1",
@@ -512,7 +535,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjThE1-tpjThE2",
@@ -525,7 +549,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjThE2-tpjThE3",
@@ -539,6 +564,7 @@
           "running": 0.0019128168273989353,
           "standing": 0.006709205022101766,
           "trains_per_hour": 0.2869225241098362,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -557,7 +583,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjThE4-tpjThE5",
@@ -570,7 +597,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjThE5-tpjThE6",
@@ -583,7 +611,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjThE6-tpjThE7",
@@ -596,7 +625,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjThE7-tpjThE8",
@@ -609,7 +639,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjThE8-tpjThE9",
@@ -623,6 +654,7 @@
           "running": 0.0038256336547978706,
           "standing": 0.013418410044203532,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -642,6 +674,7 @@
           "running": 0.005577831925040933,
           "standing": 0.03182986965797113,
           "trains_per_hour": 2.869225241098362,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -664,7 +697,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "TPJ"
         },
         {
           "track": "tpjPf4E-tpjThE3",
@@ -678,6 +712,7 @@
           "running": 0.021783915393966218,
           "standing": 0.02752598971071988,
           "trains_per_hour": 2.5823027169885258,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -697,6 +732,7 @@
           "running": 0.010936010025167838,
           "standing": 0.029158424722922512,
           "trains_per_hour": 2.869225241098362,
+          "group": "TPJ",
           "split": [
             {
               "cause": "free running",
@@ -720,6 +756,7 @@
           "standing": 0.010907647304247413,
           "trains_per_hour": 2.869225241098362,
           "section": "TPJ→KRMG",
+          "group": "TPJ→KRMG",
           "split": [
             {
               "cause": "free running",
@@ -744,6 +781,7 @@
           "running": 0.02926282534597175,
           "standing": 0.05600350768974482,
           "trains_per_hour": 1.1476900964393448,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -767,6 +805,7 @@
           "running": 0.0038256336547976663,
           "standing": 0.013427974128340367,
           "trains_per_hour": 1.1476900964393448,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -786,6 +825,7 @@
           "running": 0.00800285546692838,
           "standing": 0.013455180319991395,
           "trains_per_hour": 1.1476900964393448,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -806,6 +846,7 @@
           "running": 0.017363942063823367,
           "standing": 0.03260805129860765,
           "trains_per_hour": 1.7215351446590172,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -837,6 +878,7 @@
           "running": 0.001590333771311188,
           "standing": 0.007307062437352185,
           "trains_per_hour": 1.7215351446590172,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -860,6 +902,7 @@
           "running": 0.006104804845251296,
           "standing": 0.010940863531790208,
           "trains_per_hour": 1.7215351446590172,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -883,6 +926,7 @@
           "running": 0.004553026992234837,
           "standing": 0.020579756378405544,
           "trains_per_hour": 2.869225241098362,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -905,7 +949,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KRMG"
         },
         {
           "track": "krmgThE1-krmgXoE0L",
@@ -918,7 +963,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KRMG"
         },
         {
           "track": "krmgThW0-krmgXoW0L",
@@ -932,6 +978,7 @@
           "running": 0.00697358763443947,
           "standing": 0.022711285903902926,
           "trains_per_hour": 2.869225241098362,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -954,7 +1001,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KRMG"
         },
         {
           "track": "krmgThW1-krmgXoW0L",
@@ -967,7 +1015,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KRMG"
         },
         {
           "track": "krmgThW1-krmgXoW0U",
@@ -981,6 +1030,7 @@
           "running": 0.0026124118707529747,
           "standing": 0.011193517969097174,
           "trains_per_hour": 2.869225241098362,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -1004,6 +1054,7 @@
           "running": 0.002671641136869536,
           "standing": 0.01158080906595968,
           "trains_per_hour": 2.869225241098362,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -1028,6 +1079,7 @@
           "running": 0.03297630882829188,
           "standing": 0.0788476689280217,
           "trains_per_hour": 2.869225241098362,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -1059,6 +1111,7 @@
           "running": 0.011837773864398807,
           "standing": 0.01789639604988722,
           "trains_per_hour": 2.869225241098362,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -1082,6 +1135,7 @@
           "running": 0.005667345225090758,
           "standing": 0.015818760387713144,
           "trains_per_hour": 2.869225241098362,
+          "group": "KRMG",
           "split": [
             {
               "cause": "free running",
@@ -1105,6 +1159,7 @@
           "standing": 0.031289794131192324,
           "trains_per_hour": 2.869225241098362,
           "section": "KRMG→KRUR",
+          "group": "KRMG→KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1129,6 +1184,7 @@
           "running": 0.0598210784369111,
           "standing": 0.09714981848800998,
           "trains_per_hour": 2.2953801928786897,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1152,6 +1208,7 @@
           "running": 0.01812575589117758,
           "standing": 0.02906128706517241,
           "trains_per_hour": 2.2953801928786897,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1171,6 +1228,7 @@
           "running": 0.007651267309595605,
           "standing": 0.028653996074435868,
           "trains_per_hour": 2.2953801928786897,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1191,6 +1249,7 @@
           "running": 0.0598210784369111,
           "standing": 0.1121277493193384,
           "trains_per_hour": 2.2953801928786897,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1218,6 +1277,7 @@
           "running": 0.007651267309595469,
           "standing": 0.028653996074435868,
           "trains_per_hour": 2.2953801928786897,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1237,6 +1297,7 @@
           "running": 0.01812575589117775,
           "standing": 0.02906128706517265,
           "trains_per_hour": 2.2953801928786897,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1256,6 +1317,7 @@
           "running": 0.000528732384021493,
           "standing": 0.0025809225686133225,
           "trains_per_hour": 0.5738450482196724,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1276,6 +1338,7 @@
           "running": 0.005723745802827988,
           "standing": 0.0040189494026503245,
           "trains_per_hour": 0.5738450482196724,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1303,6 +1366,7 @@
           "running": 0.0005378557611030008,
           "standing": 0.0030065569224580224,
           "trains_per_hour": 0.5738450482196724,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1326,6 +1390,7 @@
           "running": 0.0009043213575614944,
           "standing": 0.0038189734588998598,
           "trains_per_hour": 0.5738450482196724,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1350,6 +1415,7 @@
           "running": 0.0041737773085199666,
           "standing": 0.002590127876737012,
           "trains_per_hour": 0.5738450482196724,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1373,6 +1439,7 @@
           "running": 0.0005216773165633059,
           "standing": 0.002580563792600057,
           "trains_per_hour": 0.5738450482196724,
+          "group": "KRUR",
           "split": [
             {
               "cause": "free running",
@@ -1392,6 +1459,7 @@
           "standing": 0.020256234137983872,
           "trains_per_hour": 2.869225241098362,
           "section": "KRUR→VEL",
+          "group": "KRUR→VEL",
           "split": [
             {
               "cause": "free running",
@@ -1412,6 +1480,7 @@
           "running": 0.029262825345971685,
           "standing": 0.11377817044979119,
           "trains_per_hour": 1.1476900964393448,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1444,6 +1513,7 @@
           "running": 0.008002855466928244,
           "standing": 0.013436052151717314,
           "trains_per_hour": 1.1476900964393448,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1463,6 +1533,7 @@
           "running": 0.0038256336547977344,
           "standing": 0.013427974128340367,
           "trains_per_hour": 1.1476900964393448,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1483,6 +1554,7 @@
           "running": 0.029262825345971685,
           "standing": 0.18166843662183177,
           "trains_per_hour": 1.1476900964393448,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1515,6 +1587,7 @@
           "running": 0.0038256336547976663,
           "standing": 0.013427974128340367,
           "trains_per_hour": 1.1476900964393448,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1534,6 +1607,7 @@
           "running": 0.008002855466928312,
           "standing": 0.013436052151717314,
           "trains_per_hour": 1.1476900964393448,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1553,6 +1627,7 @@
           "running": 0.0015841588813025197,
           "standing": 0.006761312657345889,
           "trains_per_hour": 1.7215351446590172,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1573,6 +1648,7 @@
           "running": 0.012520630232205019,
           "standing": 0.006789630275072078,
           "trains_per_hour": 1.7215351446590172,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1596,6 +1672,7 @@
           "running": 0.0015841588813025197,
           "standing": 0.006761312657345855,
           "trains_per_hour": 1.7215351446590172,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1615,6 +1692,7 @@
           "running": 0.0015650319496899514,
           "standing": 0.006760938022661059,
           "trains_per_hour": 1.7215351446590172,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1635,6 +1713,7 @@
           "running": 0.012520630232205019,
           "standing": 0.006789630275072111,
           "trains_per_hour": 1.7215351446590172,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1658,6 +1737,7 @@
           "running": 0.0015650319496899514,
           "standing": 0.00676093802266111,
           "trains_per_hour": 1.7215351446590172,
+          "group": "VEL",
           "split": [
             {
               "cause": "free running",
@@ -1677,6 +1757,7 @@
           "standing": 0.01152272268103902,
           "trains_per_hour": 2.869225241098362,
           "section": "VEL→PDKT",
+          "group": "VEL→PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1695,7 +1776,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "PDKT"
         },
         {
           "track": "pdktGd1E-pdktThE0",
@@ -1708,7 +1790,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "PDKT"
         },
         {
           "track": "pdktGd1S-pdktThW0",
@@ -1721,7 +1804,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "PDKT"
         },
         {
           "track": "pdktPf2",
@@ -1736,6 +1820,7 @@
           "running": 0.04057697249464514,
           "standing": 0.1304020433375163,
           "trains_per_hour": 2.5823027169885258,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1759,6 +1844,7 @@
           "running": 0.0024614061218302887,
           "standing": 0.01211492096271089,
           "trains_per_hour": 2.5823027169885258,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1778,6 +1864,7 @@
           "running": 0.021783915393966274,
           "standing": 0.027402148984681768,
           "trains_per_hour": 2.5823027169885258,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1798,6 +1885,7 @@
           "running": 0.006933142971013216,
           "standing": 0.06865876713837919,
           "trains_per_hour": 0.2869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1830,6 +1918,7 @@
           "running": 0.0009564084136993997,
           "standing": 0.003203110437955005,
           "trains_per_hour": 0.2869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1849,6 +1938,7 @@
           "running": 0.002000713866732095,
           "standing": 0.003368577122066369,
           "trains_per_hour": 0.2869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1868,6 +1958,7 @@
           "running": 0.0009564084136993997,
           "standing": 0.003361775574153595,
           "trains_per_hour": 0.2869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1887,6 +1978,7 @@
           "running": 0.00310138967466307,
           "standing": 0.014571778146482238,
           "trains_per_hour": 2.869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1909,7 +2001,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "PDKT"
         },
         {
           "track": "pdktThE2-pdktXoE0L",
@@ -1922,7 +2015,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "PDKT"
         },
         {
           "track": "pdktThW0-pdktThW1",
@@ -1936,6 +2030,7 @@
           "running": 0.0009584279195436535,
           "standing": 0.003361775574153595,
           "trains_per_hour": 0.2869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1955,6 +2050,7 @@
           "running": 0.009979601611468344,
           "standing": 0.026167633476172663,
           "trains_per_hour": 2.869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -1977,7 +2073,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "PDKT"
         },
         {
           "track": "pdktThW2-pdktXoW0L",
@@ -1990,7 +2087,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "PDKT"
         },
         {
           "track": "pdktThW2-pdktXoW0U",
@@ -2004,6 +2102,7 @@
           "running": 0.0026164371586893864,
           "standing": 0.012263314477926751,
           "trains_per_hour": 2.869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -2023,6 +2122,7 @@
           "running": 0.002734895690922645,
           "standing": 0.013251623171699256,
           "trains_per_hour": 2.869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -2043,6 +2143,7 @@
           "running": 0.04508552499405005,
           "standing": 0.14375215876226694,
           "trains_per_hour": 2.869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -2066,6 +2167,7 @@
           "running": 0.023784629260698437,
           "standing": 0.02965993627129574,
           "trains_per_hour": 2.869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -2085,6 +2187,7 @@
           "running": 0.009851916015797279,
           "standing": 0.02483674036330297,
           "trains_per_hour": 2.869225241098362,
+          "group": "PDKT",
           "split": [
             {
               "cause": "free running",
@@ -2104,6 +2207,7 @@
           "standing": 0.011552551940913513,
           "trains_per_hour": 2.869225241098362,
           "section": "PDKT→NMN",
+          "group": "PDKT→NMN",
           "split": [
             {
               "cause": "free running",
@@ -2124,6 +2228,7 @@
           "running": 0.03079927067743914,
           "standing": 0.06012314338511587,
           "trains_per_hour": 2.869225241098362,
+          "group": "NMN",
           "split": [
             {
               "cause": "free running",
@@ -2148,6 +2253,7 @@
           "running": 0.030799270677439292,
           "standing": 0.060123143385115575,
           "trains_per_hour": 2.869225241098362,
+          "group": "NMN",
           "split": [
             {
               "cause": "free running",
@@ -2171,6 +2277,7 @@
           "standing": 0.0312897941311923,
           "trains_per_hour": 2.869225241098362,
           "section": "NMN→TYM",
+          "group": "NMN→TYM",
           "split": [
             {
               "cause": "free running",
@@ -2191,6 +2298,7 @@
           "running": 0.05982107843691113,
           "standing": 0.09714981848801052,
           "trains_per_hour": 2.2953801928786897,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2214,6 +2322,7 @@
           "running": 0.01812575589117775,
           "standing": 0.02906128706517265,
           "trains_per_hour": 2.2953801928786897,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2233,6 +2342,7 @@
           "running": 0.007651267309595469,
           "standing": 0.028653996074435934,
           "trains_per_hour": 2.2953801928786897,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2253,6 +2363,7 @@
           "running": 0.0598210784369111,
           "standing": 0.09714981848800998,
           "trains_per_hour": 2.2953801928786897,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2276,6 +2387,7 @@
           "running": 0.007651267309595673,
           "standing": 0.028653996074435764,
           "trains_per_hour": 2.2953801928786897,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2295,6 +2407,7 @@
           "running": 0.01812575589117758,
           "standing": 0.02906128706517234,
           "trains_per_hour": 2.2953801928786897,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2314,6 +2427,7 @@
           "running": 0.000528732384021493,
           "standing": 0.0025809225686132886,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2334,6 +2448,7 @@
           "running": 0.0041737773085199666,
           "standing": 0.002590127876737012,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2357,6 +2472,7 @@
           "running": 0.000528732384021493,
           "standing": 0.0025809225686133225,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2376,6 +2492,7 @@
           "running": 0.0005216773165633059,
           "standing": 0.002580563792600057,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2396,6 +2513,7 @@
           "running": 0.0041737773085199666,
           "standing": 0.0025901278767369784,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2419,6 +2537,7 @@
           "running": 0.0005216773165633059,
           "standing": 0.002580563792600006,
           "trains_per_hour": 0.5738450482196724,
+          "group": "TYM",
           "split": [
             {
               "cause": "free running",
@@ -2438,6 +2557,7 @@
           "standing": 0.01594765306165914,
           "trains_per_hour": 2.869225241098362,
           "section": "TYM→CTND",
+          "group": "TYM→CTND",
           "split": [
             {
               "cause": "free running",
@@ -2460,7 +2580,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "CTND"
         },
         {
           "track": "ctndGd1E-ctndThE0",
@@ -2473,7 +2594,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "CTND"
         },
         {
           "track": "ctndGd1S-ctndThW0",
@@ -2486,7 +2608,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "CTND"
         },
         {
           "track": "ctndPf2",
@@ -2501,6 +2624,7 @@
           "running": 0.03217024557394796,
           "standing": 0.05047492619053881,
           "trains_per_hour": 2.869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2524,6 +2648,7 @@
           "running": 0.003132096888809245,
           "standing": 0.013982332178218213,
           "trains_per_hour": 2.869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2543,6 +2668,7 @@
           "running": 0.008523581963585533,
           "standing": 0.017261905424118387,
           "trains_per_hour": 2.869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2563,6 +2689,7 @@
           "running": 0.006933142971013147,
           "standing": 0.08999096574111609,
           "trains_per_hour": 0.2869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2595,6 +2722,7 @@
           "running": 0.0020007138667320267,
           "standing": 0.003368577122066369,
           "trains_per_hour": 0.2869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2614,6 +2742,7 @@
           "running": 0.0009564084136994676,
           "standing": 0.0032031104379550727,
           "trains_per_hour": 0.2869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2633,6 +2762,7 @@
           "running": 0.0009584279195436535,
           "standing": 0.003361775574153663,
           "trains_per_hour": 0.2869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2652,6 +2782,7 @@
           "running": 0.002349963097296747,
           "standing": 0.009963912118071325,
           "trains_per_hour": 2.5823027169885258,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2671,6 +2802,7 @@
           "running": 0.0019128168273989353,
           "standing": 0.007163499018609001,
           "trains_per_hour": 0.5738450482196724,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2690,6 +2822,7 @@
           "running": 0.0009564084136994676,
           "standing": 0.003361775574153663,
           "trains_per_hour": 0.2869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2709,6 +2842,7 @@
           "running": 0.0009564084136994676,
           "standing": 0.003361775574153663,
           "trains_per_hour": 0.2869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2728,6 +2862,7 @@
           "running": 0.00405120040377492,
           "standing": 0.012377589997916823,
           "trains_per_hour": 2.5823027169885258,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2747,6 +2882,7 @@
           "running": 0.0019128168273989353,
           "standing": 0.007177845144814561,
           "trains_per_hour": 0.5738450482196724,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2766,6 +2902,7 @@
           "running": 0.0009584279195436535,
           "standing": 0.003356993532085143,
           "trains_per_hour": 0.2869225241098362,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2785,6 +2922,7 @@
           "running": 0.002089124439015145,
           "standing": 0.008914036518488162,
           "trains_per_hour": 2.2953801928786897,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2804,6 +2942,7 @@
           "running": 0.004125375865417292,
           "standing": 0.012489746172108828,
           "trains_per_hour": 2.5823027169885258,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2824,6 +2963,7 @@
           "running": 0.030826402582735966,
           "standing": 0.06632245268697433,
           "trains_per_hour": 2.5823027169885258,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2851,6 +2991,7 @@
           "running": 0.008262743305304101,
           "standing": 0.015716226973285626,
           "trains_per_hour": 2.5823027169885258,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2870,6 +3011,7 @@
           "running": 0.0037903617454933523,
           "standing": 0.011332496440401867,
           "trains_per_hour": 2.2953801928786897,
+          "group": "CTND",
           "split": [
             {
               "cause": "free running",
@@ -2889,6 +3031,7 @@
           "standing": 0.01157085370102524,
           "trains_per_hour": 2.869225241098362,
           "section": "CTND→KTYR",
+          "group": "CTND→KTYR",
           "split": [
             {
               "cause": "free running",
@@ -2913,6 +3056,7 @@
           "running": 0.030817934549856485,
           "standing": 0.060123143385116005,
           "trains_per_hour": 2.869225241098362,
+          "group": "KTYR",
           "split": [
             {
               "cause": "free running",
@@ -2941,6 +3085,7 @@
           "running": 0.030799270677439334,
           "standing": 0.06012314338511553,
           "trains_per_hour": 2.869225241098362,
+          "group": "KTYR",
           "split": [
             {
               "cause": "free running",
@@ -2964,6 +3109,7 @@
           "standing": 0.03775450137538266,
           "trains_per_hour": 2.869225241098362,
           "section": "KTYR→KKDI",
+          "group": "KTYR→KKDI",
           "split": [
             {
               "cause": "free running",
@@ -2988,6 +3134,7 @@
           "running": 0.04595403312656571,
           "standing": 0.09571735404304173,
           "trains_per_hour": 1.1476900964393448,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3011,6 +3158,7 @@
           "running": 0.007651267309595741,
           "standing": 0.027716715829010412,
           "trains_per_hour": 1.1476900964393448,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3031,6 +3179,7 @@
           "running": 0.051279431114518936,
           "standing": 0.2671877568474698,
           "trains_per_hour": 2.5823027169885258,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3063,6 +3212,7 @@
           "running": 0.021783915393966218,
           "standing": 0.02752598971071988,
           "trains_per_hour": 2.5823027169885258,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3083,6 +3233,7 @@
           "running": 0.005697714568279897,
           "standing": 0.14822317827962925,
           "trains_per_hour": 0.2869225241098362,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3115,6 +3266,7 @@
           "running": 0.002107073072822615,
           "standing": 0.006713987064170286,
           "trains_per_hour": 0.2869225241098362,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3134,7 +3286,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KKDI"
         },
         {
           "track": "kkdiPf5S-kkdiThW2",
@@ -3147,7 +3300,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KKDI"
         },
         {
           "track": "kkdiPf6",
@@ -3161,7 +3315,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KKDI"
         },
         {
           "track": "kkdiPf6S-kkdiThW0",
@@ -3174,7 +3329,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KKDI"
         },
         {
           "track": "kkdiThW0-kkdiThW1",
@@ -3188,6 +3344,7 @@
           "running": 0.007651267309595741,
           "standing": 0.02773584399728456,
           "trains_per_hour": 1.1476900964393448,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3206,7 +3363,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KKDI"
         },
         {
           "track": "kkdiThW1-kkdiXoW0U",
@@ -3220,6 +3378,7 @@
           "running": 0.0068400639818348135,
           "standing": 0.04196095457177641,
           "trains_per_hour": 2.869225241098362,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3243,6 +3402,7 @@
           "running": 0.0019128168273989353,
           "standing": 0.006709205022101766,
           "trains_per_hour": 0.2869225241098362,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3262,6 +3422,7 @@
           "running": 0.010936010025167838,
           "standing": 0.029158424722922512,
           "trains_per_hour": 2.869225241098362,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3284,7 +3445,8 @@
           "occupancy": 0,
           "running": 0,
           "standing": 0,
-          "trains_per_hour": 0
+          "trains_per_hour": 0,
+          "group": "KKDI"
         },
         {
           "track": "kkdiPf2S-kkdiThW1",
@@ -3298,6 +3460,7 @@
           "running": 0.0030848653717201065,
           "standing": 0.014535495071404574,
           "trains_per_hour": 1.7215351446590172,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3318,6 +3481,7 @@
           "running": 0.03418628740967921,
           "standing": 0.1435760310645625,
           "trains_per_hour": 1.7215351446590172,
+          "group": "KKDI",
           "split": [
             {
               "cause": "free running",
@@ -3341,6 +3505,7 @@
           "standing": 0.013181459090581292,
           "trains_per_hour": 2.869225241098362,
           "section": "KTYR→CTND",
+          "group": "KTYR→CTND",
           "split": [
             {
               "cause": "free running",
@@ -3364,6 +3529,7 @@
           "standing": 0.01963307662680339,
           "trains_per_hour": 2.869225241098362,
           "section": "KRUR→KRMG",
+          "group": "KRUR→KRMG",
           "split": [
             {
               "cause": "free running",
@@ -3387,6 +3553,7 @@
           "standing": 0.031563717608831976,
           "trains_per_hour": 2.869225241098362,
           "section": "VEL→KRUR",
+          "group": "VEL→KRUR",
           "split": [
             {
               "cause": "free running",
@@ -3410,6 +3577,7 @@
           "standing": 0.011552551940913156,
           "trains_per_hour": 2.869225241098362,
           "section": "KKDI→KTYR",
+          "group": "KKDI→KTYR",
           "split": [
             {
               "cause": "free running",
@@ -3433,6 +3601,7 @@
           "standing": 0.011552551940913343,
           "trains_per_hour": 2.869225241098362,
           "section": "TYM→NMN",
+          "group": "TYM→NMN",
           "split": [
             {
               "cause": "free running",
@@ -3452,6 +3621,7 @@
           "standing": 0.013685390508513934,
           "trains_per_hour": 2.869225241098362,
           "section": "NMN→PDKT",
+          "group": "NMN→PDKT",
           "split": [
             {
               "cause": "free running",
@@ -3475,6 +3645,7 @@
           "standing": 0.029039127963141977,
           "trains_per_hour": 2.869225241098362,
           "section": "KRMG→TPJ",
+          "group": "KRMG→TPJ",
           "split": [
             {
               "cause": "free running",
@@ -3498,6 +3669,7 @@
           "standing": 0.031289794131192324,
           "trains_per_hour": 2.869225241098362,
           "section": "CTND→TYM",
+          "group": "CTND→TYM",
           "split": [
             {
               "cause": "free running",
@@ -3521,6 +3693,7 @@
           "standing": 0.020256234137983855,
           "trains_per_hour": 2.869225241098362,
           "section": "PDKT→VEL",
+          "group": "PDKT→VEL",
           "split": [
             {
               "cause": "free running",
@@ -3554,7 +3727,1414 @@
           "name": "saturated",
           "color": "203"
         }
-      ]
+      ],
+      "capacity": [
+        {
+          "name": "TPJ",
+          "kind": "station",
+          "tracks": [
+            "tpjPf1",
+            "tpjPf1E-tpjThE0",
+            "tpjPf2",
+            "tpjPf2E-tpjThE1",
+            "tpjPf3",
+            "tpjPf3E-tpjThE2",
+            "tpjPf4",
+            "tpjPf5",
+            "tpjPf5E-tpjThE9",
+            "tpjPf6",
+            "tpjPf6E-tpjThE8",
+            "tpjPf7",
+            "tpjPf7E-tpjThE7",
+            "tpjPf8",
+            "tpjPf8E-tpjThE4",
+            "tpjPf9",
+            "tpjPf9E-tpjThE0",
+            "tpjSd1",
+            "tpjSd1E-tpjThE5",
+            "tpjSd2",
+            "tpjSd2E-tpjThE4",
+            "tpjSt1",
+            "tpjSt1E-tpjThE6",
+            "tpjThE0-tpjThE1",
+            "tpjThE1-tpjThE2",
+            "tpjThE2-tpjThE3",
+            "tpjThE3-tpjXoE0L",
+            "tpjThE4-tpjThE5",
+            "tpjThE5-tpjThE6",
+            "tpjThE6-tpjThE7",
+            "tpjThE7-tpjThE8",
+            "tpjThE8-tpjThE9",
+            "tpjThE9-tpjXoE0L",
+            "tpjThE9-tpjXoE0U",
+            "tpjPf4E-tpjThE3",
+            "tpjThE3-tpjXoE0U"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 1,
+            "peak_pct": 59.65867959504714,
+            "daily_pct": 5.0546797163578026,
+            "window_min": 1440,
+            "peak_trains": 14,
+            "max": {
+              "per_day": 395.6729431397325,
+              "per_hour": 11.733414228264515,
+              "usable_per_day": 237.40376588383953,
+              "usable_per_hour": 8.800060671198386
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 59.69235282675643,
+            "peak_pct": 61.28803137133647,
+            "daily_pct": 5.705178916602147,
+            "window_min": 1440,
+            "peak_trains": 15,
+            "max": {
+              "per_day": 350.5586817233677,
+              "per_hour": 12.237299570871258,
+              "usable_per_day": 210.33520903402064,
+              "usable_per_hour": 9.177974678153443
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "TPJ→KRMG",
+          "kind": "section",
+          "tracks": [
+            "dlTpjKrmgL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 7.196481481481482,
+            "peak_pct": 66.93050539296998,
+            "daily_pct": 5.693386008295135,
+            "window_min": 1440,
+            "peak_trains": 10,
+            "max": {
+              "per_day": 175.64240305207176,
+              "per_hour": 7.470435148581999,
+              "usable_per_day": 105.38544183124306,
+              "usable_per_hour": 5.6028263614365
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 7.196481481481482,
+            "peak_pct": 65.4457246832997,
+            "daily_pct": 5.569654282489278,
+            "window_min": 1440,
+            "peak_trains": 10,
+            "max": {
+              "per_day": 179.54435756344003,
+              "per_hour": 7.6399184579216515,
+              "usable_per_day": 107.72661453806403,
+              "usable_per_hour": 5.729938843441239
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "22603",
+            "headway_min": 8.503191402785347,
+            "per_day": 169.34818138144067,
+            "per_hour": 7.0561742242266945,
+            "usable_per_day": 118.54372696700845,
+            "usable_per_hour": 4.939321956958686
+          }
+        },
+        {
+          "name": "KRMG",
+          "kind": "station",
+          "tracks": [
+            "krmgPf2",
+            "krmgPf2E-krmgThE0",
+            "krmgPf2S-krmgThW0",
+            "krmgPf3",
+            "krmgPf3E-krmgThE0",
+            "krmgPf3S-krmgThW0",
+            "krmgThE0-krmgXoE0L",
+            "krmgThE0-krmgXoE0U",
+            "krmgThE1-krmgXoE0L",
+            "krmgThW0-krmgXoW0L",
+            "krmgThW0-krmgXoW0U",
+            "krmgThW1-krmgXoW0L",
+            "krmgThW1-krmgXoW0U",
+            "krmgPf1S-krmgThW1",
+            "krmgPf1",
+            "krmgPf1E-krmgThE1",
+            "krmgThE1-krmgXoE0U"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 13.419595443189364,
+            "peak_pct": 37.333491389267586,
+            "daily_pct": 3.1111242824389653,
+            "window_min": 1440,
+            "peak_trains": 15,
+            "max": {
+              "per_day": 642.8544212422463,
+              "per_hour": 20.089200663820197,
+              "usable_per_day": 385.7126527453478,
+              "usable_per_hour": 15.066900497865147
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 13.428854702448623,
+            "peak_pct": 32.743060202710524,
+            "daily_pct": 2.7285883502258774,
+            "window_min": 1440,
+            "peak_trains": 16,
+            "max": {
+              "per_day": 732.9797475073279,
+              "per_hour": 24.432658250244266,
+              "usable_per_day": 439.7878485043968,
+              "usable_per_hour": 18.3244936876832
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "KRMG→KRUR",
+          "kind": "section",
+          "tracks": [
+            "dlKrmgKrurL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 15.430854702448622,
+            "peak_pct": 74.76098267103694,
+            "daily_pct": 6.649891139353939,
+            "window_min": 1440,
+            "peak_trains": 10,
+            "max": {
+              "per_day": 150.3784015473603,
+              "per_hour": 6.6879805767147085,
+              "usable_per_day": 90.22704092841619,
+              "usable_per_hour": 5.015985432536031
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 15.430854702448622,
+            "peak_pct": 74.14415809948308,
+            "daily_pct": 6.598489091724449,
+            "window_min": 1440,
+            "peak_trains": 10,
+            "max": {
+              "per_day": 151.54984513866341,
+              "per_hour": 6.743619629871904,
+              "usable_per_day": 90.92990708319805,
+              "usable_per_hour": 5.057714722403928
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56603",
+            "headway_min": 9.759637788934782,
+            "per_day": 147.54645931969256,
+            "per_hour": 6.147769138320523,
+            "usable_per_day": 103.28252152378478,
+            "usable_per_hour": 4.303438396824366
+          }
+        },
+        {
+          "name": "KRUR",
+          "kind": "station",
+          "tracks": [
+            "krurPf1",
+            "krurPf1E-krurThE0",
+            "krurPf1S-krurThW0",
+            "krurPf2",
+            "krurPf2E-krurThE1",
+            "krurPf2S-krurThW1",
+            "krurPf3S-krurThW0",
+            "krurPf4",
+            "krurPf4E-krurThE1",
+            "krurPf4S-krurThW1",
+            "krurPf3",
+            "krurPf3E-krurThE0"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 61.51211562709377,
+            "peak_pct": 45.47838508060307,
+            "daily_pct": 3.88848284913743,
+            "window_min": 1440,
+            "peak_trains": 16,
+            "max": {
+              "per_day": 514.3394165782817,
+              "per_hour": 17.59077413549601,
+              "usable_per_day": 308.60364994696897,
+              "usable_per_hour": 13.193080601622007
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 35.90875850943366,
+            "peak_pct": 41.021730451568075,
+            "daily_pct": 3.418477537630681,
+            "window_min": 1440,
+            "peak_trains": 18,
+            "max": {
+              "per_day": 585.0557676579568,
+              "per_hour": 21.93959128717343,
+              "usable_per_day": 351.03346059477406,
+              "usable_per_hour": 16.454693465380075
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "KRUR→VEL",
+          "kind": "section",
+          "tracks": [
+            "dlKrurVelL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 40.71031101175522,
+            "peak_pct": 64.46849333373517,
+            "daily_pct": 5.885309455288028,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 169.91459966501623,
+              "per_hour": 6.980153819796551,
+              "usable_per_day": 101.94875979900974,
+              "usable_per_hour": 5.235115364847413
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 40.71031101175522,
+            "peak_pct": 64.4684933337352,
+            "daily_pct": 5.88530945528803,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 169.91459966501617,
+              "per_hour": 6.980153819796548,
+              "usable_per_day": 101.9487597990097,
+              "usable_per_hour": 5.235115364847411
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56603",
+            "headway_min": 8.895871999928275,
+            "per_day": 161.87283270393397,
+            "per_hour": 6.744701362663915,
+            "usable_per_day": 113.31098289275377,
+            "usable_per_hour": 4.72129095386474
+          }
+        },
+        {
+          "name": "VEL",
+          "kind": "station",
+          "tracks": [
+            "velPf1",
+            "velPf1E-velThE0",
+            "velPf1S-velThW0",
+            "velPf2",
+            "velPf2E-velThE1",
+            "velPf2S-velThW1",
+            "velPf3S-velThW0",
+            "velPf4",
+            "velPf4E-velThE1",
+            "velPf4S-velThW1",
+            "velPf3",
+            "velPf3E-velThE0"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 56.406015680517854,
+            "peak_pct": 45.189594435802775,
+            "daily_pct": 3.7657995363168975,
+            "window_min": 1440,
+            "peak_trains": 17,
+            "max": {
+              "per_day": 531.0957157204602,
+              "per_hour": 18.8096399317663,
+              "usable_per_day": 318.65742943227616,
+              "usable_per_hour": 14.107229948824724
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 56.406015680517854,
+            "peak_pct": 21.856272991115095,
+            "daily_pct": 1.8213560825929243,
+            "window_min": 1440,
+            "peak_trains": 17,
+            "max": {
+              "per_day": 1098.0829169619344,
+              "per_hour": 38.89043664240183,
+              "usable_per_day": 658.8497501771606,
+              "usable_per_hour": 29.167827481801375
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "VEL→PDKT",
+          "kind": "section",
+          "tracks": [
+            "dlVelPdktL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 49.09124358537776,
+            "peak_pct": 50.07558907394639,
+            "daily_pct": 4.616734706428115,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 216.60330592694638,
+              "per_hour": 8.986414504989389,
+              "usable_per_day": 129.96198355616784,
+              "usable_per_hour": 6.739810878742041
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 49.09124358537776,
+            "peak_pct": 50.07558907394635,
+            "daily_pct": 4.6167347064281135,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 216.60330592694646,
+              "per_hour": 8.986414504989396,
+              "usable_per_day": 129.96198355616787,
+              "usable_per_hour": 6.739810878742047
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56607",
+            "headway_min": 7.101479858773956,
+            "per_day": 202.77463692597314,
+            "per_hour": 8.44894320524888,
+            "usable_per_day": 141.9422458481812,
+            "usable_per_hour": 5.914260243674216
+          }
+        },
+        {
+          "name": "PDKT",
+          "kind": "station",
+          "tracks": [
+            "pdktGd1",
+            "pdktGd1E-pdktThE0",
+            "pdktGd1S-pdktThW0",
+            "pdktPf2",
+            "pdktPf2E-pdktThE1",
+            "pdktPf2S-pdktThW1",
+            "pdktPf3",
+            "pdktPf3E-pdktThE0",
+            "pdktPf3S-pdktThW0",
+            "pdktThE0-pdktThE1",
+            "pdktThE1-pdktXoE0L",
+            "pdktThE1-pdktXoE0U",
+            "pdktThE2-pdktXoE0L",
+            "pdktThW0-pdktThW1",
+            "pdktThW1-pdktXoW0L",
+            "pdktThW1-pdktXoW0U",
+            "pdktThW2-pdktXoW0L",
+            "pdktThW2-pdktXoW0U",
+            "pdktPf1S-pdktThW2",
+            "pdktPf1",
+            "pdktPf1E-pdktThE2",
+            "pdktThE2-pdktXoE0U"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 26.392513429921898,
+            "peak_pct": 47.2420294461273,
+            "daily_pct": 4.230488387219709,
+            "window_min": 1440,
+            "peak_trains": 17,
+            "max": {
+              "per_day": 472.75865501533895,
+              "per_hour": 17.992453117817515,
+              "usable_per_day": 283.65519300920334,
+              "usable_per_hour": 13.494339838363137
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 26.401772689181158,
+            "peak_pct": 45.0890890304347,
+            "daily_pct": 4.152867869110104,
+            "window_min": 1440,
+            "peak_trains": 18,
+            "max": {
+              "per_day": 481.5949033381043,
+              "per_hour": 19.960483109173236,
+              "usable_per_day": 288.9569420028626,
+              "usable_per_hour": 14.970362331879926
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "PDKT→NMN",
+          "kind": "section",
+          "tracks": [
+            "dlPdktNmnL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 58.23540750501764,
+            "peak_pct": 31.442601207689787,
+            "daily_pct": 2.948953919874556,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 339.10329804086547,
+              "per_hour": 14.311793004261535,
+              "usable_per_day": 203.4619788245193,
+              "usable_per_hour": 10.733844753196152
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 40.22445555845072,
+            "peak_pct": 32.146103858637126,
+            "daily_pct": 2.948953919874556,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 339.10329804086547,
+              "per_hour": 13.998586017729563,
+              "usable_per_day": 203.4619788245193,
+              "usable_per_hour": 10.498939513297174
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "22603",
+            "headway_min": 4.7338149969659185,
+            "per_day": 304.19439731441776,
+            "per_hour": 12.674766554767407,
+            "usable_per_day": 212.93607812009242,
+            "usable_per_hour": 8.872336588337184
+          }
+        },
+        {
+          "name": "NMN",
+          "kind": "station",
+          "tracks": [
+            "nmnPf1",
+            "nmnPf2"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 57.86718063694839,
+            "peak_pct": 30.33830775473862,
+            "daily_pct": 2.7176412484241634,
+            "window_min": 1440,
+            "peak_trains": 17,
+            "max": {
+              "per_day": 735.9323093729568,
+              "per_hour": 28.017383397636486,
+              "usable_per_day": 441.55938562377406,
+              "usable_per_hour": 21.013037548227366
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 60.369683572195804,
+            "peak_pct": 30.247759404987917,
+            "daily_pct": 2.709257141965767,
+            "window_min": 1440,
+            "peak_trains": 17,
+            "max": {
+              "per_day": 738.2097361747108,
+              "per_hour": 28.101254992785787,
+              "usable_per_day": 442.92584170482644,
+              "usable_per_hour": 21.07594124458934
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "NMN→TYM",
+          "kind": "section",
+          "tracks": [
+            "dlNmnTymL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 62.3716835721958,
+            "peak_pct": 48.291326106906425,
+            "daily_pct": 4.414215849335778,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 226.54080229231957,
+              "per_hour": 9.318443626994183,
+              "usable_per_day": 135.92448137539174,
+              "usable_per_hour": 6.988832720245638
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 62.3716835721958,
+            "peak_pct": 48.291326106906425,
+            "daily_pct": 4.414215849335778,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 226.54080229231957,
+              "per_hour": 9.318443626994183,
+              "usable_per_day": 135.92448137539174,
+              "usable_per_hour": 6.988832720245638
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56601",
+            "headway_min": 6.675819607116594,
+            "per_day": 215.70385132410158,
+            "per_hour": 8.987660471837566,
+            "usable_per_day": 150.9926959268711,
+            "usable_per_hour": 6.291362330286296
+          }
+        },
+        {
+          "name": "TYM",
+          "kind": "station",
+          "tracks": [
+            "tymPf1",
+            "tymPf1E-tymThE0",
+            "tymPf1S-tymThW0",
+            "tymPf2",
+            "tymPf2E-tymThE1",
+            "tymPf2S-tymThW1",
+            "tymPf3S-tymThW0",
+            "tymPf4",
+            "tymPf4E-tymThE1",
+            "tymPf4S-tymThW1",
+            "tymPf3",
+            "tymPf3E-tymThE0"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 65.70486304299473,
+            "peak_pct": 44.05169397569833,
+            "daily_pct": 3.670974497974861,
+            "window_min": 1440,
+            "peak_trains": 16,
+            "max": {
+              "per_day": 544.8144630542448,
+              "per_hour": 18.160482101808164,
+              "usable_per_day": 326.8886778325469,
+              "usable_per_hour": 13.620361576356123
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 65.98348257161426,
+            "peak_pct": 41.021730451568175,
+            "daily_pct": 3.418477537630681,
+            "window_min": 1440,
+            "peak_trains": 16,
+            "max": {
+              "per_day": 585.0557676579568,
+              "per_hour": 19.50185892193189,
+              "usable_per_day": 351.03346059477406,
+              "usable_per_hour": 14.626394191448918
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "TYM→CTND",
+          "kind": "section",
+          "tracks": [
+            "dlTymCtndL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 70.78503507393586,
+            "peak_pct": 47.19057144423753,
+            "daily_pct": 4.296622916629856,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 232.74092686364258,
+              "per_hour": 9.53580315363928,
+              "usable_per_day": 139.64455611818556,
+              "usable_per_hour": 7.151852365229461
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 70.78503507393586,
+            "peak_pct": 45.84698989002078,
+            "daily_pct": 4.184657787111793,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 238.96816678292575,
+              "per_hour": 9.815257251991337,
+              "usable_per_day": 143.38090006975546,
+              "usable_per_hour": 7.361442938993503
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "16605",
+            "headway_min": 6.454673314363362,
+            "per_day": 223.09417221714656,
+            "per_hour": 9.295590509047774,
+            "usable_per_day": 156.16592055200258,
+            "usable_per_hour": 6.506913356333441
+          }
+        },
+        {
+          "name": "CTND",
+          "kind": "station",
+          "tracks": [
+            "ctndGd1",
+            "ctndGd1E-ctndThE0",
+            "ctndGd1S-ctndThW0",
+            "ctndPf2",
+            "ctndPf2E-ctndThE1",
+            "ctndPf2S-ctndThW1",
+            "ctndPf3",
+            "ctndPf3E-ctndThE0",
+            "ctndPf3S-ctndThW0",
+            "ctndThE0-ctndThE1",
+            "ctndThE1-ctndXoE0L",
+            "ctndThE1-ctndXoE0U",
+            "ctndThE2-ctndXoE0L",
+            "ctndThW0-ctndThW1",
+            "ctndThW1-ctndXoW0L",
+            "ctndThW1-ctndXoW0U",
+            "ctndThW2-ctndXoW0L",
+            "ctndThW2-ctndXoW0U",
+            "ctndPf1S-ctndThW2",
+            "ctndPf1",
+            "ctndPf1E-ctndThE2",
+            "ctndThE2-ctndXoE0U"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 72.67603721918812,
+            "peak_pct": 31.326413613734516,
+            "daily_pct": 2.806960300209265,
+            "window_min": 1440,
+            "peak_trains": 15,
+            "max": {
+              "per_day": 712.5145303447632,
+              "per_hour": 23.941457494871855,
+              "usable_per_day": 427.50871820685796,
+              "usable_per_hour": 17.95609312115389
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 12.740841932992815,
+            "peak_pct": 30.594128374987147,
+            "daily_pct": 2.7285883502258854,
+            "window_min": 1440,
+            "peak_trains": 16,
+            "max": {
+              "per_day": 732.9797475073258,
+              "per_hour": 26.148808365923454,
+              "usable_per_day": 439.78784850439547,
+              "usable_per_hour": 19.61160627444259
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "CTND→KTYR",
+          "kind": "section",
+          "tracks": [
+            "dlCtndKtyrL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 77.02216293375375,
+            "peak_pct": 28.499246318969373,
+            "daily_pct": 2.606880750924127,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 383.60020865760913,
+              "per_hour": 15.789891247070477,
+              "usable_per_day": 230.16012519456547,
+              "usable_per_hour": 11.842418435302857
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 77.02216293375375,
+            "peak_pct": 25.59559796460787,
+            "daily_pct": 2.3649100547273347,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 422.84906269523907,
+              "per_hour": 17.58114815767283,
+              "usable_per_day": 253.70943761714344,
+              "usable_per_hour": 13.18586111825462
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56603",
+            "headway_min": 3.556884543101802,
+            "per_day": 404.8486765736398,
+            "per_hour": 16.868694857234992,
+            "usable_per_day": 283.39407360154786,
+            "usable_per_hour": 11.808086400064493
+          }
+        },
+        {
+          "name": "KTYR",
+          "kind": "station",
+          "tracks": [
+            "ktyrPf1",
+            "ktyrPf2"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 9.825049988643904,
+            "peak_pct": 32.233615872305975,
+            "daily_pct": 2.7179122837334804,
+            "window_min": 1440,
+            "peak_trains": 15,
+            "max": {
+              "per_day": 735.8589208231125,
+              "per_hour": 23.267634725534297,
+              "usable_per_day": 441.51535249386745,
+              "usable_per_hour": 17.450726044150723
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 9.837123101943996,
+            "peak_pct": 32.511085703589174,
+            "daily_pct": 2.7092571419657694,
+            "window_min": 1440,
+            "peak_trains": 15,
+            "max": {
+              "per_day": 738.2097361747102,
+              "per_hour": 23.069054255459736,
+              "usable_per_day": 442.9258417048261,
+              "usable_per_hour": 17.301790691594803
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "KTYR→KKDI",
+          "kind": "section",
+          "tracks": [
+            "dlKtyrKkdiL10"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 80.08552224234003,
+            "peak_pct": 31.101137744340786,
+            "daily_pct": 3.0678993768348346,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 325.95593178538485,
+              "per_hour": 14.46892405349006,
+              "usable_per_day": 195.57355907123093,
+              "usable_per_hour": 10.851693040117546
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 58.06539157146516,
+            "peak_pct": 29.92358155693895,
+            "daily_pct": 2.7830807824089674,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 359.3140401531659,
+              "per_hour": 15.038306799730327,
+              "usable_per_day": 215.58842409189955,
+              "usable_per_hour": 11.278730099797745
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56601",
+            "headway_min": 4.168065398362387,
+            "per_day": 345.4840225313569,
+            "per_hour": 14.395167605473205,
+            "usable_per_day": 241.8388157719498,
+            "usable_per_hour": 10.076617323831243
+          }
+        },
+        {
+          "name": "KKDI",
+          "kind": "station",
+          "tracks": [
+            "kkdiPf1",
+            "kkdiPf1S-kkdiThW0",
+            "kkdiPf3",
+            "kkdiPf3S-kkdiThW3",
+            "kkdiPf4",
+            "kkdiPf4S-kkdiThW2",
+            "kkdiPf5",
+            "kkdiPf5S-kkdiThW2",
+            "kkdiPf6",
+            "kkdiPf6S-kkdiThW0",
+            "kkdiThW0-kkdiThW1",
+            "kkdiThW1-kkdiXoW0L",
+            "kkdiThW1-kkdiXoW0U",
+            "kkdiThW2-kkdiThW3",
+            "kkdiThW3-kkdiXoW0L",
+            "kkdiThW3-kkdiXoW0U",
+            "kkdiPf2S-kkdiThW1",
+            "kkdiPf2"
+          ],
+          "run": {
+            "trains": 20,
+            "peak_from_min": 1,
+            "peak_pct": 54.68944240786022,
+            "daily_pct": 4.640576617425561,
+            "window_min": 1440,
+            "peak_trains": 14,
+            "max": {
+              "per_day": 430.9809243295145,
+              "per_hour": 12.79954538171325,
+              "usable_per_day": 258.5885545977087,
+              "usable_per_hour": 9.599659036284937
+            }
+          },
+          "plan": {
+            "trains": 20,
+            "peak_from_min": 59.492591242500424,
+            "peak_pct": 61.28803137133645,
+            "daily_pct": 5.705178916602143,
+            "window_min": 1440,
+            "peak_trains": 15,
+            "max": {
+              "per_day": 350.558681723368,
+              "per_hour": 12.237299570871262,
+              "usable_per_day": 210.3352090340208,
+              "usable_per_hour": 9.177974678153445
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          }
+        },
+        {
+          "name": "KTYR→CTND",
+          "kind": "section",
+          "tracks": [
+            "dlCtndKtyrL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 11.839123101943995,
+            "peak_pct": 27.425245489444812,
+            "daily_pct": 2.2854371241204,
+            "window_min": 1440,
+            "peak_trains": 10,
+            "max": {
+              "per_day": 437.5530568949131,
+              "per_hour": 18.23137737062137,
+              "usable_per_day": 262.53183413694785,
+              "usable_per_hour": 13.673533027966027
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 11.839123101943995,
+            "peak_pct": 26.788176280907077,
+            "daily_pct": 2.2323480234089232,
+            "window_min": 1440,
+            "peak_trains": 10,
+            "max": {
+              "per_day": 447.9588260942139,
+              "per_hour": 18.664951087258913,
+              "usable_per_day": 268.7752956565284,
+              "usable_per_hour": 13.998713315444185
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56608",
+            "headway_min": 3.4141547386895468,
+            "per_day": 421.773501851505,
+            "per_hour": 17.573895910479372,
+            "usable_per_day": 295.24145129605347,
+            "usable_per_hour": 12.30172713733556
+          }
+        },
+        {
+          "name": "KRUR→KRMG",
+          "kind": "section",
+          "tracks": [
+            "dlKrmgKrurL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 66.59228765803488,
+            "peak_pct": 69.63606200378041,
+            "daily_pct": 6.772527858078781,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 147.65535424223094,
+              "per_hour": 6.462168983300209,
+              "usable_per_day": 88.59321254533857,
+              "usable_per_hour": 4.846626737475157
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 45.837335227038224,
+            "peak_pct": 72.07996761296397,
+            "daily_pct": 6.750549543493048,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 148.13608781879313,
+              "per_hour": 6.243066068179879,
+              "usable_per_day": 88.88165269127589,
+              "usable_per_hour": 4.68229955113491
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56606",
+            "headway_min": 10.05505381811011,
+            "per_day": 143.2115656513367,
+            "per_hour": 5.967148568805697,
+            "usable_per_day": 100.2480959559357,
+            "usable_per_hour": 4.177003998163987
+          }
+        },
+        {
+          "name": "VEL→KRUR",
+          "kind": "section",
+          "tracks": [
+            "dlKrurVelL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 56.406015680517854,
+            "peak_pct": 61.14946064297033,
+            "daily_pct": 5.7733455491198935,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 173.20979516849516,
+              "per_hour": 7.359018301524977,
+              "usable_per_day": 103.9258771010971,
+              "usable_per_hour": 5.519263726143733
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 38.71966442866682,
+            "peak_pct": 61.81918517658118,
+            "daily_pct": 5.769367653599006,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 173.3292208161127,
+              "per_hour": 7.279293615964264,
+              "usable_per_day": 103.9975324896676,
+              "usable_per_hour": 5.459470211973199
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56602",
+            "headway_min": 8.895871999928275,
+            "per_day": 161.87283270393397,
+            "per_hour": 6.744701362663915,
+            "usable_per_day": 113.31098289275377,
+            "usable_per_hour": 4.72129095386474
+          }
+        },
+        {
+          "name": "KKDI→KTYR",
+          "kind": "section",
+          "tracks": [
+            "dlKtyrKkdiL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 7.196481481481482,
+            "peak_pct": 38.50191849072919,
+            "daily_pct": 3.2084932075607657,
+            "window_min": 1440,
+            "peak_trains": 10,
+            "max": {
+              "per_day": 311.67278074440526,
+              "per_hour": 12.986365864350217,
+              "usable_per_day": 187.00366844664316,
+              "usable_per_hour": 9.739774398262663
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 7.196481481481482,
+            "peak_pct": 37.03349867520984,
+            "daily_pct": 3.0861248896008204,
+            "window_min": 1440,
+            "peak_trains": 10,
+            "max": {
+              "per_day": 324.03095654672177,
+              "per_hour": 13.50128985611341,
+              "usable_per_day": 194.41857392803308,
+              "usable_per_hour": 10.125967392085057
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "22604",
+            "headway_min": 4.919269542420452,
+            "per_day": 292.7263870341754,
+            "per_hour": 12.19693279309064,
+            "usable_per_day": 204.90847092392275,
+            "usable_per_hour": 8.537852955163448
+          }
+        },
+        {
+          "name": "TYM→NMN",
+          "kind": "section",
+          "tracks": [
+            "dlNmnTymL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 36.517563595854256,
+            "peak_pct": 49.54942054384501,
+            "daily_pct": 4.5268859699808965,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 220.90240545737007,
+              "per_hour": 9.081841827026143,
+              "usable_per_day": 132.54144327442202,
+              "usable_per_hour": 6.811381370269606
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 36.517563595854256,
+            "peak_pct": 49.54942054384501,
+            "daily_pct": 4.5268859699808965,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 220.90240545737007,
+              "per_hour": 9.081841827026143,
+              "usable_per_day": 132.54144327442202,
+              "usable_per_hour": 6.811381370269606
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "16608",
+            "headway_min": 6.937925898462382,
+            "per_day": 207.55482561714015,
+            "per_hour": 8.648117734047506,
+            "usable_per_day": 145.2883779319981,
+            "usable_per_hour": 6.053682413833254
+          }
+        },
+        {
+          "name": "NMN→PDKT",
+          "kind": "section",
+          "tracks": [
+            "dlPdktNmnL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 43.23205076425837,
+            "peak_pct": 27.297322978953815,
+            "daily_pct": 2.5167616493410034,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 397.33599733683286,
+              "per_hour": 16.485133005421417,
+              "usable_per_day": 238.4015984020997,
+              "usable_per_hour": 12.363849754066063
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 43.23205076425837,
+            "peak_pct": 26.780632558294904,
+            "daily_pct": 2.473704114286094,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 404.25206645565123,
+              "per_hour": 16.8031878642321,
+              "usable_per_day": 242.55123987339073,
+              "usable_per_hour": 12.602390898174075
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56608",
+            "headway_min": 3.746882011416801,
+            "per_day": 384.319547723227,
+            "per_hour": 16.013314488467792,
+            "usable_per_day": 269.0236834062589,
+            "usable_per_hour": 11.209320141927453
+          }
+        },
+        {
+          "name": "KRMG→TPJ",
+          "kind": "section",
+          "tracks": [
+            "dlTpjKrmgL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 76.27668824512548,
+            "peak_pct": 56.85657258225353,
+            "daily_pct": 5.777755679601206,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 173.07758504406374,
+              "per_hour": 7.914652247969959,
+              "usable_per_day": 103.84655102643825,
+              "usable_per_hour": 5.935989185977469
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 54.25847403887765,
+            "peak_pct": 59.467188417329275,
+            "daily_pct": 5.536787770275637,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 180.61013741009205,
+              "per_hour": 7.567198180650255,
+              "usable_per_day": 108.36608244605523,
+              "usable_per_hour": 5.675398635487692
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56604",
+            "headway_min": 8.36911779117409,
+            "per_day": 172.06114622004677,
+            "per_hour": 7.169214425835282,
+            "usable_per_day": 120.44280235403272,
+            "usable_per_hour": 5.018450098084697
+          }
+        },
+        {
+          "name": "CTND→TYM",
+          "kind": "section",
+          "tracks": [
+            "dlTymCtndL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 28.3644690059906,
+            "peak_pct": 46.52786891424211,
+            "daily_pct": 4.2490545988010195,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 235.34646984347432,
+              "per_hour": 9.67162284671619,
+              "usable_per_day": 141.2078819060846,
+              "usable_per_hour": 7.253717135037142
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 28.3644690059906,
+            "peak_pct": 45.993810102050574,
+            "daily_pct": 4.204549697785058,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 237.8375978114366,
+              "per_hour": 9.78392524997483,
+              "usable_per_day": 142.70255868686195,
+              "usable_per_hour": 7.337943937481123
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "56604",
+            "headway_min": 6.312365061662064,
+            "per_day": 228.12368833763932,
+            "per_hour": 9.505153680734972,
+            "usable_per_day": 159.68658183634753,
+            "usable_per_hour": 6.653607576514481
+          }
+        },
+        {
+          "name": "PDKT→VEL",
+          "kind": "section",
+          "tracks": [
+            "dlVelPdktL20"
+          ],
+          "run": {
+            "trains": 10,
+            "peak_from_min": 49.46874875357581,
+            "peak_pct": 55.45111159765027,
+            "daily_pct": 5.14361841730876,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 194.41566595121168,
+              "per_hour": 8.115256611358332,
+              "usable_per_day": 116.649399570727,
+              "usable_per_hour": 6.086442458518749
+            }
+          },
+          "plan": {
+            "trains": 10,
+            "peak_from_min": 31.46148649389497,
+            "peak_pct": 54.955497371401286,
+            "daily_pct": 5.095256193060476,
+            "window_min": 1440,
+            "peak_trains": 9,
+            "max": {
+              "per_day": 196.26098514181834,
+              "per_hour": 8.188443768578809,
+              "usable_per_day": 117.756591085091,
+              "usable_per_hour": 6.141332826434106
+            }
+          },
+          "limit": {
+            "peak_pct": 75,
+            "daily_pct": 60
+          },
+          "headway": {
+            "train": "22604",
+            "headway_min": 7.52677129206586,
+            "per_day": 191.3170925650334,
+            "per_hour": 7.971545523543058,
+            "usable_per_day": 133.92196479552337,
+            "usable_per_hour": 5.58008186648014
+          }
+        }
+      ],
+      "peak_min": 120,
+      "line_capacity": {
+        "run": {
+          "section": "KRUR→KRMG",
+          "per_day": 147.65535424223094,
+          "per_hour": 6.462168983300209,
+          "usable_per_day": 88.59321254533857,
+          "usable_per_hour": 4.846626737475157
+        },
+        "plan": {
+          "section": "KRUR→KRMG",
+          "per_day": 148.13608781879313,
+          "per_hour": 6.243066068179879,
+          "usable_per_day": 88.88165269127589,
+          "usable_per_hour": 4.68229955113491
+        },
+        "headway": {
+          "section": "KRUR→KRMG",
+          "per_day": 143.2115656513367,
+          "per_hour": 5.967148568805697,
+          "usable_per_day": 100.2480959559357,
+          "usable_per_hour": 4.177003998163987
+        }
+      }
     },
     "per_train": [
       {

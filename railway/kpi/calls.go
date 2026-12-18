@@ -199,7 +199,7 @@ func blockDelays(w *infra.World, trains []*ops.Train, free map[string]FreeRun, t
 	}
 	var out []BlockDelay
 	for _, tu := range tracks {
-		if bd := byTrack[tu.Track]; bd != nil && tu.Kind == KindBlock {
+		if bd := byTrack[tu.Track]; bd != nil && (tu.Kind == KindBlock || tu.Kind == KindJunction) {
 			out = append(out, *bd)
 		}
 	}
