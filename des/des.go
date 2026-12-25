@@ -1,9 +1,11 @@
 package des
 
 import (
+	"cmp"
 	"container/heap"
 	"fmt"
 	"math"
+	"slices"
 )
 
 const MinDeltaTime = 0.001
@@ -132,4 +134,56 @@ func (d *DES[T]) NextEvent() (Event[T], bool) {
 		return event, true
 	}
 	return Event[T]{}, false
+}
+
+// Peek is the time of the earliest pending event, without delivering it. It
+// reports false if there is none.
+func (d *DES[T]) Peek() (float64, bool) {
+	for d.eq.Len() > 0 {
+		if _, ok := d.pending[d.eq[0].ID()]; ok {
+			return d.eq[0].Time, true
+		}
+		heap.Pop(&d.eq) // cancelled
+	}
+	return 0, false
+}
+
+// Pending lists the events still to be delivered, in the order they will be.
+func (d *DES[T]) Pending() []Event[T] {
+	out := make([]Event[T], 0, len(d.pending))
+	for _, ev := range d.eq {
+		if _, ok := d.pending[ev.ID()]; ok {
+			out = append(out, ev)
+		}
+	}
+	slices.SortFunc(out, func(a, b Event[T]) int {
+		return cmp.Or(cmp.Compare(a.Time, b.Time), cmp.Compare(a.seq, b.seq))
+	})
+	return out
+}
+
+// Restore starts the queue over at time now with the events given, as
+// Pending listed them: events at the same time keep their order. It returns
+// their new ids. An event may be due sooner than Add would allow, but not
+// before now.
+func (d *DES[T]) Restore(now float64, events []Event[T]) ([]EventID, error) {
+	if math.IsNaN(now) || math.IsInf(now, 0) {
+		return nil, fmt.Errorf("des: cannot start at time %v", now)
+	}
+	for _, ev := range events {
+		if math.IsNaN(ev.Time) || math.IsInf(ev.Time, 0) || ev.Time < now {
+			return nil, fmt.Errorf("des: event %v for %q at %v cannot follow a start at %v", ev.Type, ev.TrainID, ev.Time, now)
+		}
+	}
+	*d = DES[T]{CurTime: now}
+	d.Init()
+	out := make([]EventID, len(events))
+	for i, ev := range events {
+		d.nextSeq++
+		ev.seq = d.nextSeq
+		heap.Push(&d.eq, ev)
+		out[i] = ev.ID()
+		d.pending[out[i]] = struct{}{}
+	}
+	return out, nil
 }

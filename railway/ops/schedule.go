@@ -156,6 +156,12 @@ func (s *SchedulePoint) SetReadyAt(at float64) {
 	s.readyAt = at
 }
 
+// ReadyAt is the earliest the train may leave here (SetReadyAt), 0 for no
+// such time.
+func (s *SchedulePoint) ReadyAt() float64 {
+	return s.readyAt
+}
+
 // SetTurnsRound marks the train's last point as where its rake turns round
 // to form another train (Train.Forms), or unmarks it. The sim sets it when
 // it runs both trains.
@@ -174,6 +180,12 @@ func (s *SchedulePoint) Turns() bool {
 // it out, so nothing plans for it before the train has arrived.
 func (s *SchedulePoint) ExtraStand() units.Minutes {
 	return units.Min(s.extraStand)
+}
+
+// SetExtraStand sets the disruption's minutes, in place of those there were
+// (see ExtraStand).
+func (s *SchedulePoint) SetExtraStand(m units.Minutes) {
+	s.extraStand = float64(m)
 }
 
 // IsHalt reports whether the point is a halt (see AsHalt).

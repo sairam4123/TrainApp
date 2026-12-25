@@ -123,6 +123,9 @@ func (d Disruption) apply(t *Train) error {
 		if d.Stn != "" {
 			return errors.New("a late entry takes no stn")
 		}
+		if !t.lateEntry {
+			t.lateEntry, t.plannedEntry = true, t.schedule[0].ArrTime
+		}
 		t.schedule[0].ArrTime += d.Min
 		return nil
 	}

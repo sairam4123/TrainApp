@@ -12,6 +12,8 @@
 //	go run ./cmd/trainviz replay -print -page delay-causes run.ndjson   where and why the delay
 //	go run ./cmd/trainviz compare a.ndjson b.ndjson [c.ndjson ...]     runs side by side
 //	go run ./cmd/trainviz compare -print a.ndjson b.ndjson             their figures, once
+//	go run ./cmd/trainviz override run.ndjson                          its decisions
+//	go run ./cmd/trainviz override run.ndjson -decision ID -release    do something else, run on, compare
 //
 // The delay and occupancy pages read the run's KPIs from the .kpi.json
 // trainapp -kpi wrote beside the recording, or from -kpi.
@@ -28,6 +30,7 @@ import (
 	"slices"
 	"strings"
 	"trainapp/railway/infra"
+	"trainapp/visualization/branch"
 	"trainapp/visualization/schematic"
 	"trainapp/visualization/traingraph"
 	"trainapp/visualization/vizproto"
@@ -64,6 +67,10 @@ func main() {
 		compareMain(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "override" {
+		overrideMain(os.Args[2:])
+		return
+	}
 	viewMain(os.Args[1:])
 }
 
@@ -77,7 +84,7 @@ func viewMain(args []string) {
 	})
 	fs := flag.NewFlagSet("trainviz", flag.ExitOnError)
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "usage: trainviz [flags]\n       trainviz replay [flags] recording.ndjson\n       trainviz compare [flags] run.ndjson run.ndjson [run.ndjson ...]")
+		fmt.Fprintln(fs.Output(), "usage: trainviz [flags]\n       trainviz replay [flags] recording.ndjson\n       trainviz compare [flags] run.ndjson run.ndjson [run.ndjson ...]\n       trainviz override run.ndjson [flags]")
 		fs.PrintDefaults()
 	}
 	worldName := fs.String("world", "tpjkkdi", "world to draw: "+strings.Join(names, ", ")+", or a world snapshot file (.json)")
@@ -103,7 +110,10 @@ func viewMain(args []string) {
 		pr.output(d, schematic.Options{})
 		return
 	}
-	run(newModel(d, nil))
+	m := newModel(d, nil)
+	if run(m); m.interrupted {
+		os.Exit(exitInterrupted)
+	}
 }
 
 func replayMain(args []string) {
@@ -120,6 +130,7 @@ func replayMain(args []string) {
 	planned := fs.Bool("planned", false, "with -print -graph: mark the trains' planned times")
 	pageName := fs.String("page", "schematic", "page to open on: schematic, graph, delay, delay-schematic, delay-causes, occupancy, occupancy-table or occupancy-causes; with -print, the delay and occupancy ones print that page")
 	kpiFile := fs.String("kpi", "", "the run's KPIs (trainapp -kpi); empty for the .kpi.json beside the recording")
+	bf := addBranchFlags(fs)
 	pr := printFlags(fs)
 	fs.Parse(args)
 	if fs.NArg() != 1 {
@@ -167,6 +178,8 @@ func replayMain(args []string) {
 	m.st.table, m.st.dMap, m.st.dCauses, m.st.oCauses = table, delayMap, delayCauses, occCauses
 	m.name = strings.TrimSuffix(filepath.Base(fs.Arg(0)), ".ndjson")
 	if !*pr.print {
+		m.over.open = func() (*branch.Set, error) { return bf.open(fs.Arg(0)) }
+		m.over.exe, _ = os.Executable()
 		if *at >= 0 {
 			rep.seek(*at)
 		}
@@ -176,6 +189,17 @@ func replayMain(args []string) {
 		m.setPage(start)
 		m.note = ""
 		run(m)
+		if m.over.running() {
+			m.over.cancel()
+			for {
+				if _, ok := (<-m.over.msgs).(branchDoneMsg); ok {
+					break // it has tidied up
+				}
+			}
+		}
+		if m.interrupted {
+			os.Exit(exitInterrupted)
+		}
 		return
 	}
 	if start == pageDelay || start == pageOccupancy {
@@ -300,7 +324,8 @@ const exitInterrupted = 130
 func run(m *model) {
 	_, err := tea.NewProgram(m).Run()
 	if errors.Is(err, tea.ErrInterrupted) || m.interrupted {
-		os.Exit(exitInterrupted)
+		m.interrupted = true
+		return
 	}
 	if err != nil {
 		log.Fatal(err)

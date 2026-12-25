@@ -2,9 +2,9 @@ package main
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"sort"
+	"trainapp/visualization/branch"
 	"trainapp/visualization/tui"
 	"trainapp/visualization/vizproto"
 
@@ -20,11 +20,11 @@ type replay struct {
 	state   *vizproto.State
 	applied int
 	t       float64
+	start   float64 // 0, unless the run was started from a saved state
 	end     float64
 
 	trains    []string              // in the order the sim added them
 	trackName map[string]string     // display name of each track
-	pfNo      map[string]string     // platform number of each platform track, by name
 	failure   string                // why the run failed, if it did
 	deadlock  *vizproto.DeadlockMsg // the deadlock it ended in, if it did
 
@@ -45,7 +45,7 @@ type classKey struct {
 }
 
 func newReplay(hello *vizproto.HelloMsg, msgs []vizproto.Message) *replay {
-	r := &replay{world: &hello.World, msgs: msgs, trackName: map[string]string{}, pfNo: map[string]string{}}
+	r := &replay{world: &hello.World, msgs: msgs, trackName: map[string]string{}}
 	r.class = map[string]string{}
 	r.turns = map[string]bool{}
 	for _, t := range hello.World.Trains {
@@ -57,11 +57,6 @@ func newReplay(hello *vizproto.HelloMsg, msgs []vizproto.Message) *replay {
 	}
 	for _, t := range hello.World.Tracks {
 		r.trackName[t.ID] = t.Name
-	}
-	for _, stn := range hello.World.Stations {
-		for _, pf := range stn.Platforms {
-			r.pfNo[r.trackName[pf.Track]] = pf.No
-		}
 	}
 	for i, m := range msgs {
 		_, isEvent := m.(*vizproto.EventMsg)
@@ -75,6 +70,7 @@ func newReplay(hello *vizproto.HelloMsg, msgs []vizproto.Message) *replay {
 			r.deadlock = d
 		}
 	}
+	r.start = hello.T
 	if len(msgs) > 0 {
 		r.end = msgs[len(msgs)-1].Head().T
 	}
@@ -106,7 +102,7 @@ func (r *replay) reset() {
 		start = r.stops[0]
 	}
 	r.applyTo(start)
-	r.t = 0
+	r.t = r.start
 }
 
 // applyTo makes the state everything before message n, rebuilding it from the
@@ -124,7 +120,7 @@ func (r *replay) applyTo(n int) {
 
 // seek moves playback to time t.
 func (r *replay) seek(t float64) {
-	t = min(max(t, 0), r.end)
+	t = min(max(t, r.start), r.end)
 	n := sort.Search(len(r.msgs), func(i int) bool { return r.msgs[i].Head().T > t })
 	if len(r.stops) > 0 {
 		n = max(n, r.stops[0])
@@ -197,11 +193,16 @@ func (r *replay) prevStop(i int) int {
 	return r.stops[k]
 }
 
-// nextDecision returns the first decision made after time t, if any.
-func (r *replay) nextDecision(t float64) (*vizproto.DecisionMsg, bool) {
-	for _, m := range r.msgs {
-		if d, ok := m.(*vizproto.DecisionMsg); ok && d.Since > t+1e-9 {
-			return d, true
+// nextDecision returns the first decision made after time t, if any. If after
+// is one made at t, those made with it but later in the run come first.
+func (r *replay) nextDecision(t float64, after *vizproto.DecisionMsg) (*vizproto.DecisionMsg, bool) {
+	past := false
+	for _, d := range branch.Decisions(r.msgs) {
+		if d.Since > t+1e-9 || (past && d.Since == after.Since) {
+			return &d, true
+		}
+		if after != nil && after.Since == t && d.ID == after.ID && d.Since == after.Since {
+			past = true
 		}
 	}
 	return nil, false
@@ -241,56 +242,10 @@ func (r *replay) recent(n int, train string) []*vizproto.EventMsg {
 	return out
 }
 
-// call is when a train reached and left a station of its schedule, and on
-// which platform; -1 and "" until it has.
-type call struct {
-	arr, dep float64
-	pf       string
-}
-
 // calls is how far the train has got through its schedule by now, one entry
-// per schedule point: each point is a TRAIN_ARRIVE, with the TRAIN_DEPART
-// (or, at the last, the SCHEDULE_END) after it when it left, or a TRAIN_PASS
-// where it ran through, arriving and leaving at once.
-func (r *replay) calls(train string, points int) []call {
-	out := make([]call, points)
-	for i := range out {
-		out[i] = call{arr: -1, dep: -1}
-	}
-	k := -1
-	for _, m := range r.msgs[:r.applied] {
-		e, ok := m.(*vizproto.EventMsg)
-		if !ok || e.Train != train {
-			continue
-		}
-		switch e.Event {
-		case "TRAIN_ARRIVE":
-			k++
-			if k < points {
-				out[k].arr = e.T
-				for _, f := range e.Fields {
-					if f.Key == "track" {
-						out[k].pf = r.pfNo[fmt.Sprint(f.Value)]
-					}
-				}
-			}
-		case "TRAIN_PASS":
-			k++
-			if k < points {
-				out[k].arr, out[k].dep = e.T, e.T
-				for _, f := range e.Fields {
-					if f.Key == "pf" {
-						out[k].pf = fmt.Sprint(f.Value)
-					}
-				}
-			}
-		case "TRAIN_DEPART", "SCHEDULE_END":
-			if k >= 0 && k < points && out[k].dep < 0 {
-				out[k].dep = e.T
-			}
-		}
-	}
-	return out
+// per schedule point.
+func (r *replay) calls(train string) []vizproto.Call {
+	return vizproto.Calls(r.world, r.msgs[:r.applied], train)
 }
 
 // rankClasses orders the run's classes by their trains' priority when they
@@ -298,6 +253,9 @@ func (r *replay) calls(train string, points int) []call {
 // to the highest.
 func (r *replay) rankClasses() {
 	base := map[string]int{}
+	// in a run started from a state the first priority of a train already in
+	// the world may be raised, for its delay: one still to enter tells better
+	late := map[string]int{}
 	seen := map[string]bool{}
 	for _, m := range r.msgs {
 		t, ok := m.(*vizproto.TrainMsg)
@@ -305,13 +263,17 @@ func (r *replay) rankClasses() {
 			continue
 		}
 		seen[t.Train] = true
-		if c, ok := r.class[t.Train]; ok {
+		if c, ok := r.class[t.Train]; !ok {
+			continue
+		} else if t.Track == "" && t.Phase != "exited" {
 			base[c] = max(base[c], t.Priority)
+		} else {
+			late[c] = max(late[c], t.Priority)
 		}
 	}
 	for _, c := range r.class {
 		if _, ok := base[c]; !ok {
-			base[c] = 0
+			base[c] = late[c]
 		}
 	}
 	r.classes = nil

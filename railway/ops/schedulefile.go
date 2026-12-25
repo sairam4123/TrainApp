@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -304,6 +305,42 @@ func WriteTrains(w io.Writer, trains []*Train) error {
 		file.Trains = append(file.Trains, spec)
 	}
 	return WriteSchedule(w, file)
+}
+
+// ScheduleHash identifies the trains' schedules as planned, whatever
+// disruptions they have and however far they have run: two sets of trains
+// have the same hash when a run would plan them the same. A train with a class
+// takes its priority from the profile, so its own is left out.
+func ScheduleHash(trains []*Train) (string, error) {
+	type planned struct {
+		TrainSpec
+		Halts []int // the points that are halts, which a schedule file does not say
+	}
+	var all []planned
+	for _, t := range trains {
+		spec, err := SpecOf(t)
+		if err != nil {
+			return "", err
+		}
+		if t.Class != "" {
+			spec.Priority = 0
+		}
+		if t.lateEntry {
+			spec.Points[0].Arr = timeOf(t.plannedEntry)
+		}
+		p := planned{TrainSpec: spec}
+		for k, sp := range t.schedule {
+			if sp.halt {
+				p.Halts = append(p.Halts, k)
+			}
+		}
+		all = append(all, p)
+	}
+	b, err := json.Marshal(all)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(b)), nil
 }
 
 // WriteSchedule writes a schedule file.

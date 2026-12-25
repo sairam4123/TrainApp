@@ -84,3 +84,13 @@ func TestWaitListReplacesResources(t *testing.T) {
 		t.Fatal("empty wait lost the waiter")
 	}
 }
+
+func TestInLineIgnoresRank(t *testing.T) {
+	rank := map[string]int{"old": 1, "new": 5}
+	wl := WaitList[string, string]{Rank: func(w string) int { return rank[w] }}
+	wl.Wait("old", "x")
+	wl.Wait("new", "x")
+	if got := wl.InLine(); !slices.Equal(got, []string{"old", "new"}) {
+		t.Fatalf("InLine = %v, want [old new]", got)
+	}
+}

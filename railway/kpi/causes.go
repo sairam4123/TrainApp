@@ -304,14 +304,19 @@ func (a *attributor) running(train string, k int, l Loss) Loss {
 }
 
 // losses splits the finished train's delay by place and cause, nil if a
-// call lacks its delay. ps are its pieces.
-func (a *attributor) losses(t *ops.Train, calls []Call, free *FreeRun, ps []piece) []Loss {
+// call lacks its delay. ps are its pieces. from is where it was if the run
+// was started from a state, else nil: the delay is what it gained since.
+func (a *attributor) losses(t *ops.Train, calls []Call, free *FreeRun, ps []piece, from *trainStart) []Loss {
 	sched := t.Schedule()
 	if free == nil || len(calls) != len(sched) || len(free.Calls) < len(sched) {
 		return nil
 	}
-	for _, c := range calls {
-		if c.ApproachMin == nil || c.StationMin == nil {
+	first, arrived, start := 0, 0, 0.0
+	if from != nil {
+		first, arrived, start = from.k, from.arrived, from.at
+	}
+	for k, c := range calls {
+		if k >= arrived && c.ApproachMin == nil || k >= first && c.StationMin == nil {
 			return nil
 		}
 	}
@@ -320,6 +325,9 @@ func (a *attributor) losses(t *ops.Train, calls []Call, free *FreeRun, ps []piec
 		out = append(out, p.Loss)
 	}
 	for k, c := range calls {
+		if k < first {
+			continue // left before the start
+		}
 		sp := sched[k]
 		stn := sp.StnCode.String()
 		var way []piece
@@ -334,17 +342,23 @@ func (a *attributor) losses(t *ops.Train, calls []Call, free *FreeRun, ps []piec
 				wayMin += p.Min
 			}
 		}
-		if k == 0 {
+		switch {
+		case k < arrived: // it stood here at the start
+		case k == 0:
 			rest := *c.ApproachMin - wayMin
 			if late := a.late[t.Number]; late > 0 {
 				out = append(out, Loss{Cause: CauseDisruption, Kind: ops.DisruptLateEntry, Where: WhereEntry, At: stn, FromMin: sp.ArrTime - late, Min: late})
 				rest -= late
 			}
 			out = append(out, a.running(t.Number, k, Loss{Cause: CauseRunning, Kind: RunSection, Where: WhereEntry, At: stn, FromMin: sp.ActArrTime, Min: rest}))
-		} else {
-			out = append(out, a.wayRunning(t, k, free, way, *c.ApproachMin)...)
+		default:
+			var on *trainStart
+			if from != nil && k == from.k {
+				on = from
+			}
+			out = append(out, a.wayRunning(t, k, free, way, *c.ApproachMin, on)...)
 		}
-		arr := sp.ActArrTime
+		arr := max(sp.ActArrTime, start)
 		dwell := Loss{Cause: CauseRunning, Kind: RunDwell, Where: WhereStation, At: stn, Track: a.platform(sp), FromMin: arr, Min: *c.StationMin - atMin}
 		if f, ok := a.formed[t.Number]; ok && k == 0 && dwell.Min > 0 {
 			// standing past its time at its first stop: the turnaround
@@ -363,12 +377,16 @@ func (a *attributor) losses(t *ops.Train, calls []Call, free *FreeRun, ps []piec
 // entering it to entering the next (the last, to arriving) than running
 // free. Where it went another way than the free run, what follows the
 // tracks both took is spread over its own in proportion to its time on
-// them.
-func (a *attributor) wayRunning(t *ops.Train, k int, free *FreeRun, way []piece, gained float64) []Loss {
+// them. from is set if the train was on this way when the run was started
+// from a state: only what is after that counts.
+func (a *attributor) wayRunning(t *ops.Train, k int, free *FreeRun, way []piece, gained float64, from *trainStart) []Loss {
 	sched := t.Schedule()
 	sp, prev := sched[k], sched[k-1]
 	_, at := a.place(t, k)
 	base := Loss{Cause: CauseRunning, Kind: RunSection, Where: WhereSection, At: at, FromMin: prev.ActDeptTime}
+	if from != nil {
+		base.FromMin = from.at
+	}
 	via := sp.Via
 	if len(via) == 0 {
 		rest := gained
@@ -396,9 +414,30 @@ func (a *attributor) wayRunning(t *ops.Train, k int, free *FreeRun, way []piece,
 	act := spans(prev.ActDeptTime, sp.ActArrTime, func(i int) float64 { return via[i].In }, len(via))
 	front := free.Calls[k].Front
 	fre := spans(free.Calls[k-1].DepMin, free.Calls[k].ArrMin, func(i int) float64 { return front[i].InMin }, len(front))
-	shared := 0
-	for shared < len(via) && shared < len(front) && via[shared].Track == front[shared].Track {
-		shared++
+	shared := sharedWay(sp, free.Calls[k])
+	if from != nil {
+		for i := range min(from.via, len(act)) {
+			act[i] = 0
+		}
+		for i := range min(from.via, len(fre)) {
+			fre[i] = 0
+		}
+		// what was left of the track it was on, against what was left of it
+		// running free
+		if i := from.via; i < len(act) {
+			end := sp.ActArrTime
+			if i+1 < len(via) {
+				end = via[i+1].In
+			}
+			act[i] = end - from.at
+			if i < shared {
+				end = free.Calls[k].ArrMin
+				if i+1 < len(front) {
+					end = front[i+1].InMin
+				}
+				fre[i] = end - from.free
+			}
+		}
 	}
 	gain := make([]float64, len(via))
 	rest := gained
@@ -440,7 +479,7 @@ func (a *attributor) wayRunning(t *ops.Train, k int, free *FreeRun, way []piece,
 		l := base
 		l.Track, l.Min = a.trackName[v.Track], gain[i]
 		if i > 0 {
-			l.FromMin = v.In
+			l.FromMin = max(v.In, base.FromMin)
 		}
 		out[i] = a.running(t.Number, k, l)
 	}
@@ -465,8 +504,9 @@ func overlap(a, b, c, d float64) float64 {
 }
 
 // splitOccupancy splits each track's occupied minutes by cause (see the top
-// of the file). ps are each train's pieces.
-func (a *attributor) splitOccupancy(u *Utilization, c *Collector, ps map[string][]piece, free map[string]FreeRun) {
+// of the file). ps are each train's pieces, and before those from before the
+// start of a run started from a state.
+func (a *attributor) splitOccupancy(u *Utilization, c *Collector, ps, before map[string][]piece, free map[string]FreeRun) {
 	type key struct {
 		train string
 		track ids.TrackID
@@ -474,8 +514,11 @@ func (a *attributor) splitOccupancy(u *Utilization, c *Collector, ps map[string]
 	type use struct {
 		running, standing float64 // not lost
 		layover           float64 // a formed train's, before it is due (see formedTrain)
-		lost              map[[2]string]float64
-		kind              string
+		// used is how much of the time running free takes had gone by when
+		// the run was started from a state
+		used float64
+		lost map[[2]string]float64
+		kind string
 	}
 	pl := places(a.w)
 	uses := map[key]*use{}
@@ -490,6 +533,18 @@ func (a *attributor) splitOccupancy(u *Utilization, c *Collector, ps map[string]
 			keys = append(keys, k)
 		}
 		run, stand := travelEnd-enter, leave-travelEnd
+		if o.before > 0 {
+			since := enter - o.before
+			u.used += o.before
+			for _, p := range before[o.train] {
+				if lost(p.Cause) {
+					u.used -= overlap(p.FromMin, p.FromMin+p.Min, since, enter)
+				}
+			}
+			if f, ok := a.formed[o.train]; ok {
+				u.used -= overlap(since, enter, since, f.due)
+			}
+		}
 		if f, ok := a.formed[o.train]; ok {
 			// the rake standing between its two trains, before the one it
 			// forms is due: needed, as dwell
@@ -527,7 +582,7 @@ func (a *attributor) splitOccupancy(u *Utilization, c *Collector, ps map[string]
 		needed := rest
 		if fr, ok := free[k.train]; ok {
 			if fo, ok := fr.Occupied[k.track.String()]; ok {
-				needed = min(rest, fo)
+				needed = min(rest, max(fo-max(u.used, 0), 0))
 			}
 		}
 		needed = max(needed, 0)

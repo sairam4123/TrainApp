@@ -86,6 +86,19 @@ func (wl *WaitList[R, W]) Waiting() []W {
 	return out
 }
 
+// InLine returns every waiter by place in line alone, longest-waiting first.
+// Calling Wait for each in this order on an empty list gives them the same
+// places again.
+func (wl *WaitList[R, W]) InLine() []W {
+	wl.init()
+	out := make([]W, 0, len(wl.seq))
+	for w := range wl.seq {
+		out = append(out, w)
+	}
+	slices.SortFunc(out, func(a, b W) int { return cmp.Compare(wl.seq[a], wl.seq[b]) })
+	return out
+}
+
 // sort orders waiters highest rank first, then by place in line.
 func (wl *WaitList[R, W]) sort(ws []W) {
 	rank := make(map[W]int, len(ws))

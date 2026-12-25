@@ -361,7 +361,11 @@ func (p *precedence) choose(l *ops.Train, now bool) *trailChoice {
 	for i, tf := range trails {
 		items[i] = make([]*conflict, len(spots))
 		for j, sp := range spots {
-			if id := holdID(l.ID(), tf.h.ID(), sp.at); p.vetoed[id] || p.expired[id] {
+			id := holdID(l.ID(), tf.h.ID(), sp.at)
+			// a hold here that an operator released is worked out only to
+			// tell whether it would have been placed
+			released := p.vetoed[id]
+			if p.expired[id] || (released && !(now && sp.here && len(p.openRelease(id)) > 0)) {
 				continue
 			}
 			held := p.follow(tf.hp, append(slices.Clone(tf.others), trailed{lp, cuts[j]}))
@@ -386,6 +390,12 @@ func (p *precedence) choose(l *ops.Train, now bool) *trailChoice {
 					c.milestone = hv.stop
 					break
 				}
+			}
+			if released {
+				if ok, _ := p.rule.Hold(c.Conflict); ok && sp.fits([]conflict{*c}, wait) {
+					p.noteLetGo(id)
+				}
+				continue
 			}
 			items[i][j] = c
 			helds[[2]int{j, i}] = held

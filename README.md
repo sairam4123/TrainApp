@@ -64,7 +64,7 @@ At a high level, the system contains five major parts:
 .
 ├── cmd/
 │   ├── trainapp/            # Runs the simulation: a scenario, or a world and its trains; prints the KPIs
-│   │   └── main.go          # Flags: -scenario, -rule, -world, -schedule, -demo, -disruptions, -save-world, -save-schedule, -log (text|json), -record (write a recording for trainviz), -priorities, -overrides, -timetable, -check-record, -check-precedence, -kpi, -progress
+│   │   └── main.go          # Flags: -scenario, -rule, -world, -schedule, -demo, -disruptions, -save-world, -save-schedule, -log (text|json), -record (write a recording for trainviz), -priorities, -overrides, -timetable, -check-record, -check-precedence, -kpi, -state, -save-state, -state-at, -state-only, -out, -progress
 │   ├── trainbench/          # Runs the benchmark scenarios under several precedence rules and prints a KPI table
 │   ├── traindemo/           # Scenario picker with world and schedule previews; runs trainapp, then trainviz; opens trainedit
 │   ├── trainedit/           # Scenario editor: the world on its schematic, the trains, the scenario; runs and exports timetables
@@ -124,6 +124,8 @@ At a high level, the system contains five major parts:
 │       ├── fit.go           #   Whether a train fits a platform or its track, by length
 │       ├── holdrule.go      #   PrecedenceConfig and the hold rules (thresholds, weighted)
 │       ├── overrides.go     #   Operator overrides of precedence decisions
+│       ├── overrideresult.go #  What became of each override
+│       ├── state.go         #   A run's state as plain data, saved to and loaded from JSON; capture.go takes it from a run, restore.go starts a run from it
 │       ├── log.go           #   Structured run log (logfmt or JSON lines), STUCK report
 │       └── observer.go      #   Observer hook that lets the recorder watch a run
 ├── des/                     # Discrete-event engine and WaitList (resource-based waiting)
@@ -133,6 +135,8 @@ At a high level, the system contains five major parts:
 │   ├── record/              # Records a sim run as that stream (a sim.Observer)
 │   ├── schematic/           # Lays a world out as a line schematic and draws it in the terminal; the corridor (distance axis)
 │   ├── traingraph/          # Draws a recorded run as a time-distance graph
+│   ├── branch/              # Overrides a decision of a recorded run and runs on from there with trainapp, for trainviz
+│   ├── bin/                 # Finds this module's other commands
 │   ├── runs/                # Runs scenarios with trainapp for traindemo and trainedit, and reads back what a run writes
 │   ├── tui/                 # What the terminal apps draw alike: boxes, styles, the class palette, a pan and zoom camera
 │   └── viz_term.go          # Older plain-text printout of the track graph; no command uses it
@@ -243,6 +247,8 @@ A hold must not fight deadlock avoidance: the safety check knows about every act
 
 **Overrides.** Every decision has an id that stays the same from run to run (`hold:<train>><for>@<place>`, `pf:<train>@<station>`). `Sim.Override` / `Sim.OverrideAt` and `trainapp -overrides file.json` release (or veto) a hold, force one, pin a train's platform, or turn precedence off for a train. A forced hold holds the train at the station, once it is there, until the other train has left it, or with `"until": "arrived"` until the other has reached it (e.g. for a crossing). A pinned platform is the train's first choice in the station plan, but a track booked for a higher-priority train is still tried last. With `Sim.ManualPrecedence` precedence makes no decisions of its own: only the overrides hold trains and pick platforms, a pinned one first.
 
+At the end `trainapp` says what became of each override, and `-kpi` writes it too (`overrides`): it **took effect** (`12605 kept on pf 1 at PDKT`), was **refused** by the operating rules, with why (`hold of 16618 for 20497 at NMN: main_line_limit`), came **too late** (the train already had its route), or **never came up**. To override one decision of a run you have and compare, see [Override a decision](#override-a-decision).
+
 ```json
 {"overrides": [
   {"t": 40, "action": "release", "decision": "hold:0452U>0451U@PDKT"},
@@ -316,6 +322,11 @@ The simulation never knows it is being drawn. A `sim.Observer` can be set on the
 | `-timetable` | none | Generate a timetable from the run, check it with a second run, print it and write it to this file (JSON); see [Timetable generation](#7-timetable-generation-timetable) |
 | `-check-record` | none | With `-timetable`, also record the check run for `trainviz replay` |
 | `-check-precedence` | profile's | With `-timetable`, how the check run decides precedence: `plan` (keep to the timetable's plan) or `auto` (decide afresh) |
+| `-save-state` | none | Also write the run's state at `-state-at` to this file (JSON), which `-state` can carry on from; see [Start from a saved state](#start-from-a-saved-state) |
+| `-state-at` | none | With `-save-state`, when to save, in sim minutes |
+| `-state` | none | Carry on from a state file instead of starting afresh, with the same scenario |
+| `-state-only` | off | With `-save-state`, stop once the state is saved, with no KPIs |
+| `-out` | `.` | Folder the run's `logs/` and `dumps/` are written in |
 | `-progress` | on in a terminal | Draw a progress bar on stderr while the sim runs |
 
 The other worlds in `worlds/` are not run by `trainapp`. The single-line and junction worlds are used by the deadlock tests, and all of them can be drawn with `trainviz`.
@@ -441,6 +452,26 @@ A disruptions file lists the trains to disrupt:
   {"train": "0454D", "kind": "slow_entry", "kmph": 30}]}
 ```
 
+### Start from a saved state
+
+A run can save its state partway and carry on; another run can then start from there, without running the first part again:
+
+```bash
+go run ./cmd/trainapp -scenario scenarios/sl-irl-wed.json -save-state wed-1630.json -state-at 990
+go run ./cmd/trainapp -scenario scenarios/sl-irl-wed.json -state wed-1630.json -record now.ndjson
+```
+
+The state holds everything the sim needs to carry on: where each train is and what it holds, the queue for routes, the precedence decisions and the events to come. Nothing else changed, the second run's log is the rest of the first's, line for line. So it is a fair start for a comparison: change `-rule`, the disruptions or `-overrides` on the restart, and whatever differs comes from that.
+
+- **It is saved at a settled moment:** the first from `-state-at` on when no train is halfway through being granted a route and setting off, usually within 0.01 min. The file says when.
+- **The scenario must be the same:** the world, schedule, profile and disruptions still come from it. A changed world or schedule is refused, and so is a file from another version of the sim. A changed profile or rule is allowed, with a warning.
+- **Disruptions** that are over by then do nothing. A train still to enter takes its entry from the scenario.
+- **`-overrides`** are added to those of the saved run. Any timed before the start apply at once.
+- **The KPIs** measure only what comes after the start. What each train had lost by then is its `start_delay_min` and is left out, so a train that makes up time has a negative delay. Trains that had left by then are listed but not counted.
+- **The recording** opens at the start, with the trains where they are.
+
+Only the sim writes state files: one can't yet be made from where real trains are.
+
 ### Run the benchmark
 
 ```bash
@@ -531,7 +562,7 @@ Train numbers in the side pane are coloured by class, from blue for the lowest p
 
 Tracks are grey when free, green when reserved and red when occupied. A switch leg that is not set is drawn faint. Trains are labelled at their front, e.g. `0451U▶`, with coach marks behind a long train's label, and every track its body is on shows occupied. A braking or accelerating train moves along its speed curve, and the side pane gives each running train's speed (`running slTpjKrmg0 87 km/h`). Signals (`▶ ◀`, also drawn in the plain world view) show green when the track beyond is reserved for the approaching train, and red otherwise. The side pane lists each train's phase and what it waits for, and the events pane shows the latest log entries.
 
-Precedence shows too: a train held for another is drawn in amber with `⏸` (`0452U▶⏸`), and the side pane says why (`held at PDKT for 0451U (overtake, +6.2m)`, `pf 3→4 at KKDI (main_line_stay)`). `d` swaps the events pane for the decisions (holds, platform changes and deferrals), active ones first; `enter` there jumps to the next decision and selects its train. Main lines have their platform label underlined (and say `(main)` at the detail level), and a through track is labelled `T1` rather than `Pf1`. A replay cannot change a run: use `-overrides` and run again.
+Precedence shows too: a train held for another is drawn in amber with `⏸` (`0452U▶⏸`), and the side pane says why (`held at PDKT for 0451U (overtake, +6.2m)`, `pf 3→4 at KKDI (main_line_stay)`). `d` swaps the events pane for the decisions (holds, platform changes and deferrals), active ones first; `enter` there jumps to the next decision and selects its train, and `↑↓` pick among those made so far; `↑` from the top row goes on to the next. Main lines have their platform label underlined (and say `(main)` at the detail level), and a through track is labelled `T1` rather than `Pf1`. `a` overrides a decision and runs on from there (see [Override a decision](#override-a-decision)).
 
 | Key | Action |
 |---|---|
@@ -542,7 +573,9 @@ Precedence shows too: a train held for another is drawn in amber with `⏸` (`04
 | `shift+←` `shift+→` | previous / next event of the selected train |
 | `f` | follow the selected train |
 | `home` `end` | jump to the start / end |
-| `d`, `enter` | show the precedence decisions; jump to the next one |
+| `d`, `enter` | show the precedence decisions; jump to the next one and pick it |
+| `shift+↑` `shift+↓` | pick another of the decisions shown |
+| `a` | what else could be done at the picked decision or, with none picked, with the selected train now; `enter` runs on with it, `ctrl+x` stops that run |
 | `s` | show the selected train's schedule instead of the events |
 | `g` | switch between the schematic and the time-distance graph |
 | `1` `2` `3` `4` (or `F1`–`F4`, or a click) | tabs: Schematic, Graph, Delay, Occupancy |
@@ -558,6 +591,27 @@ The pan, zoom, `/` and `q` keys work in the replay too. Clicking on the timeline
 - **Causes**, on both tabs: a Pareto chart of where the minutes went (stations and sections; `t` for single tracks), cut at the profile's `pareto_pct`, and a fishbone of why (held, signal stop, station wait, entry, running, disruption; for occupancy, the needed and lost minutes), with the losses behind the picked bone.
 
 `-page` opens on any of them (`schematic`, `graph`, `delay`, `delay-schematic`, `delay-causes`, `occupancy`, `occupancy-table`, `occupancy-causes`); with `-print`, it prints that page.
+
+### Override a decision
+
+Pick a decision of a recorded run, do something else, and see what it changes:
+
+```bash
+go build -o dist/trainapp ./cmd/trainapp      # it runs trainapp
+go run ./cmd/trainviz override logs/demo/sl-irl-wed-profile.ndjson                                    # its decisions, and the branches made
+go run ./cmd/trainviz override logs/demo/sl-irl-wed-profile.ndjson -decision pf:12605@PDKT            # what else could be done there
+go run ./cmd/trainviz override logs/demo/sl-irl-wed-profile.ndjson -decision pf:12605@PDKT -pf 1      # do it, and compare
+go run ./cmd/trainviz override logs/demo/sl-irl-wed-profile.ndjson -train 12605 -at 1200 -disable     # where no decision was made
+```
+
+In `trainviz replay`, `a` does the same.
+
+The run is made again up to a minute before the decision and its state saved. Two runs go on from there, one with nothing changed and one with the override, and `trainviz compare` sets one against the other. Their KPIs count only from the state's time. Letting a train go releases every hold it has at that moment; it can still be held for another afterwards, and the result says so.
+
+- **The operating rules stand.** An override that breaks one is refused, with the reason. In the viewer the comparison opens only if the override took effect.
+- **Branches are kept** beside the recording, in `<recording>.branches/`: `b0` is the unchanged run, `b1` the first override, `s1.state.json` the state they start from. A branch replays and compares like any recording, and can be overridden itself. Another override at the same decision uses the same state.
+- **The scenario** is found by the recording's name (`sl-6-profile.ndjson` is `scenarios/sl-6.json` under the profile's rule), or given with `-scenario` and `-rule`.
+- **If the scenario has changed** since the recording, so that it no longer makes the decision, the override is refused: record the run again. Branches older than the scenario or the recording are listed as stale.
 
 ### Demo the scenarios
 

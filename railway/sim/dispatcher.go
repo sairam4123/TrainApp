@@ -24,6 +24,10 @@ type Dispatcher struct {
 	world *infra.World
 	ilk   *interlocking.Interlocking
 	prec  *precedence // nil when precedence is off
+	// byMoves has the safety check judge trains where they will stand, and
+	// move them on a stop at a time (safety.go): with precedence on, and in
+	// a run restarted from a state reached that way
+	byMoves bool
 
 	requests map[ids.TrainID]*RouteRequest
 	waits    des.WaitList[ids.TrackID, ids.TrainID]
@@ -33,6 +37,8 @@ type Dispatcher struct {
 	// wokenBy is, for a train whose latest route came after a wait, the
 	// train whose leaving a track let it through
 	wokenBy map[ids.TrainID]ids.TrainID
+	// refused is why the latest request was refused each platform it tried
+	refused map[*infra.Platform]error
 
 	// answers the safety check has worked out (see safetymemo.go)
 	visits    infra.VisitMemo
@@ -50,6 +56,7 @@ func newDispatcher(s *Sim) *Dispatcher {
 		world:     s.world,
 		ilk:       s.ilk,
 		prec:      s.prec,
+		byMoves:   s.prec != nil || (s.Start != nil && s.Start.Dispatcher.ByMoves),
 		requests:  map[ids.TrainID]*RouteRequest{},
 		frontier:  map[ids.TrainID]*interlocking.Route{},
 		reviewing: map[ids.TrainID]bool{},
@@ -298,6 +305,7 @@ func (disp *Dispatcher) try(req *RouteRequest) (*interlocking.Route, []ids.Track
 	var route *interlocking.Route
 	var err error
 	var pfs []*infra.Platform
+	disp.refused = map[*infra.Platform]error{}
 	if disp.prec != nil {
 		v := disp.prec.evaluate(req)
 		if v.hold {
@@ -346,6 +354,7 @@ func (disp *Dispatcher) tryEntry(req *RouteRequest, pfs []*infra.Platform, block
 		if err == nil {
 			return route, nil
 		}
+		disp.refused[pf] = err
 		if firstErr == nil {
 			firstErr = err
 		} else if unsafeAt == "" && errors.Is(err, ErrUnsafe) {
@@ -422,6 +431,9 @@ func (disp *Dispatcher) tryRoute(req *RouteRequest, pfs []*infra.Platform, block
 			route, err := disp.attempt(section, req, blockers)
 			if err == nil {
 				return route, nil
+			}
+			if disp.refused[c.pf] == nil {
+				disp.refused[c.pf] = err
 			}
 			if firstErr == nil {
 				firstErr = err

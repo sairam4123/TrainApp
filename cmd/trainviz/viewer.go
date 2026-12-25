@@ -113,6 +113,9 @@ type model struct {
 
 	name string // the recording's, on the tab bar
 
+	picked *vizproto.DecisionMsg // the decision picked in the decisions pane
+	over   overrider             // overriding a decision (override.go)
+
 	interrupted bool // quit with ctrl+c rather than q
 }
 
@@ -368,14 +371,23 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.tick()
 		}
 
+	case branchStageMsg, branchDoneMsg, compareDoneMsg:
+		return m, m.overrideUpdate(msg)
+
 	case tea.KeyPressMsg:
 		if m.searching {
 			m.searchKey(msg)
 			return m, nil
 		}
+		if m.over.showing() {
+			return m, m.overrideKey(msg.String())
+		}
 		return m, m.key(msg)
 
 	case tea.MouseWheelMsg:
+		if m.over.showing() {
+			break
+		}
 		sx, sy := msg.X-1, msg.Y-1-m.headerLines()
 		if m.fullPage() {
 			m.scrollPage(map[bool]int{true: -3, false: 3}[msg.Button == tea.MouseWheelUp])
@@ -393,7 +405,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case tea.MouseClickMsg:
-		if msg.Button != tea.MouseLeft {
+		if msg.Button != tea.MouseLeft || m.over.showing() {
 			break
 		}
 		if msg.Y == 0 && m.headerLines() == 1 {
@@ -440,6 +452,11 @@ func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case "ctrl+c":
 		m.interrupted = true
 		return tea.Quit
+	case "ctrl+x":
+		if m.over.running() {
+			m.over.cancel()
+		}
+		return nil
 	case "g":
 		m.toggleGraph()
 		return nil
@@ -456,15 +473,21 @@ func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.setPage(pageOccupancy)
 		return nil
 	}
-	if m.page == pageGraph && m.graphKey(msg.String()) {
+	key := msg.String()
+	if m.rep != nil && !m.kpiPage() && m.bottom == paneDecisions && (key == "up" || key == "down") {
+		// they pick a decision, as with shift, which not every terminal
+		// passes on; j and k still pan
+		key = "shift+" + key
+	}
+	if m.page == pageGraph && m.graphKey(key) {
 		return nil
 	}
 	if m.kpiPage() {
-		if m.kpiKey(msg.String()) || m.fullPage() {
+		if m.kpiKey(key) || m.fullPage() {
 			return nil
 		}
 	}
-	switch msg.String() {
+	switch key {
 	case "+", "=":
 		m.zoomTo(m.step+1, pw/2, ph/2)
 	case "-", "_":
@@ -483,7 +506,7 @@ func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.searching, m.query = true, ""
 	}
 	if m.rep != nil && !m.kpiPage() {
-		m.replayKey(msg.String())
+		m.replayKey(key)
 		if m.playing || m.gliding {
 			return m.tick()
 		}
@@ -524,30 +547,32 @@ func (m *model) replayKey(key string) {
 	case "shift+tab":
 		m.selected = (m.selected+len(r.trains)+1)%(len(r.trains)+1) - 1
 	case "esc":
+		if m.picked != nil {
+			m.picked = nil
+			return
+		}
 		m.selected, m.follow = -1, false
+	case "a":
+		m.askOverride()
+	case "shift+down", "shift+up":
+		if m.bottom != paneDecisions {
+			return
+		}
+		m.pickRow(key == "shift+down")
 	case "f":
 		m.follow = !m.follow && m.selected >= 0
 		if m.selected < 0 {
 			m.note = "select a train with tab first"
 		}
 	case "d":
-		m.bottom = toggle(m.bottom, paneDecisions)
+		m.bottom, m.picked = toggle(m.bottom, paneDecisions), nil
 	case "s":
-		m.bottom = toggle(m.bottom, paneSchedule)
+		m.bottom, m.picked = toggle(m.bottom, paneSchedule), nil
 	case "enter":
 		if m.bottom != paneDecisions {
 			return
 		}
-		m.playing = false
-		d, ok := r.nextDecision(r.t)
-		if !ok {
-			m.note = "no more decisions"
-			return
-		}
-		r.seek(d.Since)
-		if i := slices.Index(r.trains, d.Train); i >= 0 {
-			m.selected = i
-		}
+		m.nextDecision(m.picked)
 	case "home":
 		m.playing = false
 		r.reset()
@@ -596,7 +621,7 @@ func (m *model) seekTimeline(x int) {
 		return
 	}
 	m.playing = false
-	m.rep.seek(float64(x-start) / float64(w-1) * m.rep.end)
+	m.rep.seek(m.rep.start + float64(x-start)/float64(w-1)*(m.rep.end-m.rep.start))
 	m.keepCursor()
 	m.redraw()
 }
@@ -760,6 +785,9 @@ func (m *model) render() string {
 		}
 		body = m.graph.Draw(m.graphOptions())
 	}
+	if m.over.showing() {
+		title, body = m.over.title, m.over.lines(pw, ph)
+	}
 	lines := box(title, body, pw+2, ph+2)
 	if sw := m.sideWidth(); sw > 0 && m.kpiMap() {
 		side := m.st.sideLines(sw, ph+2)
@@ -907,7 +935,12 @@ func decisionSummary(d vizproto.DecisionMsg) string {
 // decisionLines lists the precedence decisions as they stand now.
 func (m *model) decisionLines(n int) []string {
 	var out []string
-	for _, d := range m.rep.decisions() {
+	ds := m.rep.decisions()
+	at := m.pickedRow(ds)
+	if at >= n { // scrolled to the picked one
+		ds, at = ds[at-n+1:], n-1
+	}
+	for i, d := range ds {
 		if len(out) == n {
 			break
 		}
@@ -915,7 +948,9 @@ func (m *model) decisionLines(n int) []string {
 		if d.Reason != "" && d.Action != "platform" {
 			line += "  " + d.Reason
 		}
-		if d.Active() {
+		if i == at {
+			line = bold.Reverse(true).Render(line)
+		} else if d.Active() {
 			line = held.Render(line)
 		} else {
 			line = dim.Render(line)
@@ -926,6 +961,67 @@ func (m *model) decisionLines(n int) []string {
 		out = append(out, dim.Render("no precedence decisions yet"))
 	}
 	return out
+}
+
+// pickedRow is the picked decision's place in ds, -1 if none is picked or
+// playback is before it.
+func (m *model) pickedRow(ds []vizproto.DecisionMsg) int {
+	if m.picked == nil {
+		return -1
+	}
+	return slices.IndexFunc(ds, func(d vizproto.DecisionMsg) bool { return d.ID == m.picked.ID && d.Since == m.picked.Since })
+}
+
+// pickedDecision is the decision picked in the decisions pane, as it stands.
+func (m *model) pickedDecision() (vizproto.DecisionMsg, bool) {
+	if m.bottom != paneDecisions {
+		return vizproto.DecisionMsg{}, false
+	}
+	ds := m.rep.decisions()
+	if i := m.pickedRow(ds); i >= 0 {
+		return ds[i], true
+	}
+	return vizproto.DecisionMsg{}, false
+}
+
+// pickRow picks the row below or above in the decisions pane. The pane lists
+// the decisions made so far, so above the top row, or with none made yet, it
+// goes on to the run's next one.
+func (m *model) pickRow(down bool) {
+	ds := m.rep.decisions()
+	i := m.pickedRow(ds)
+	switch {
+	case len(ds) == 0 || (!down && i == 0):
+		m.nextDecision(nil)
+	case down && i == len(ds)-1:
+		m.note = "no more decisions below: ↑ from the top row goes on to the next one"
+	case down:
+		m.pick(ds[i+1])
+	default:
+		m.pick(ds[max(i-1, 0)])
+	}
+}
+
+// nextDecision goes on to the first decision after the playback time and
+// picks it; first to any made at the same moment as after (see
+// replay.nextDecision).
+func (m *model) nextDecision(after *vizproto.DecisionMsg) {
+	m.playing = false
+	d, ok := m.rep.nextDecision(m.rep.t, after)
+	if !ok {
+		m.note = "no more decisions"
+		return
+	}
+	m.rep.seek(d.Since)
+	m.pick(*d)
+}
+
+// pick picks the decision and selects its train.
+func (m *model) pick(d vizproto.DecisionMsg) {
+	m.picked = &d
+	if i := slices.Index(m.rep.trains, d.Train); i >= 0 {
+		m.selected = i
+	}
 }
 
 // toggle shows pane in the bottom pane, or the events if it already shows.
@@ -951,10 +1047,10 @@ func (m *model) scheduleLines(w, n int) []string {
 	if len(points) == 0 {
 		return []string{dim.Render("no schedule in this recording")}
 	}
-	calls := m.rep.calls(train, len(points))
+	calls := m.rep.calls(train)
 	next := len(points) // the first station not left yet
 	for i, c := range calls {
-		if c.dep < 0 {
+		if c.Dep < 0 && !c.Before {
 			next = i
 			break
 		}
@@ -979,8 +1075,8 @@ func (m *model) scheduleLines(w, n int) []string {
 			stn = dim.Render(stn)
 		}
 		pf := dim.Render(cmp.Or(sp.Pf, "—"))
-		if c := calls[i]; c.pf != "" {
-			pf = c.pf
+		if c := calls[i]; c.Pf != "" {
+			pf = c.Pf
 		}
 		rows[0] = append(rows[0], stn)
 		kind := "stop" // timed or not
@@ -992,8 +1088,8 @@ func (m *model) scheduleLines(w, n int) []string {
 		}
 		rows[1] = append(rows[1], dim.Render(kind))
 		rows[2] = append(rows[2], pf)
-		rows[3] = append(rows[3], at(calls[i].arr, sp.Arr))
-		rows[4] = append(rows[4], at(calls[i].dep, sp.Dep))
+		rows[3] = append(rows[3], at(calls[i].Arr, sp.Arr))
+		rows[4] = append(rows[4], at(calls[i].Dep, sp.Dep))
 	}
 	// drop columns from the left until the next station fits
 	first := 0
@@ -1048,8 +1144,8 @@ func (m *model) timeline() string {
 	start, w := m.timelineBar()
 	head = fit(head, start)
 	at := 0
-	if r.end > 0 {
-		at = int(r.t / r.end * float64(w-1))
+	if r.end > r.start {
+		at = int((r.t - r.start) / (r.end - r.start) * float64(w-1))
 	}
 	bar := strings.Repeat("━", at) + "●" + dim.Render(strings.Repeat("─", max(w-at-1, 0)))
 	return head + bar + fmt.Sprintf(" %7.2f", r.end)
@@ -1060,7 +1156,12 @@ func (m *model) keyLine() string {
 		return " station: " + m.query + "_"
 	}
 	own, shared := m.keys()
-	if m.note != "" {
+	if m.over.showing() {
+		return ansi.Truncate(dim.Render(" ↑↓ row  enter run on with it  esc cancel"), m.width, "…")
+	}
+	if m.over.running() && m.note == "" {
+		own = " " + bold.Render(m.over.what+": "+tui.ValueOr(m.over.stage, "starting")+"…") + dim.Render("  ctrl+x stop") + "  " + dim.Render(own)
+	} else if m.note != "" {
 		own = " " + bold.Render(m.note) + "  " + dim.Render(own)
 	} else if d := m.deadlocked(); d != nil {
 		own = " " + tui.Failed.Bold(true).Render(fmt.Sprintf("DEADLOCK from t=%.2f: %s", d.Since, d.Text))
@@ -1118,9 +1219,9 @@ func (m *model) keys() (own, shared string) {
 	case m.kpiPage():
 		keys = ""
 	default:
-		keys = " +/- zoom  hjkl pan  0 fit  / station" + play + "  d decisions  s schedule"
+		keys = " +/- zoom  hjkl pan  0 fit  / station" + play + "  d decisions  s schedule  a override"
 		if m.bottom == paneDecisions {
-			keys += "  enter next decision"
+			keys += "  enter next decision  ↑↓ pick"
 		}
 	}
 	return keys, "  1-4 tabs  q quit"

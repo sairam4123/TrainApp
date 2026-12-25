@@ -2,6 +2,7 @@ package infra
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -165,6 +166,20 @@ func (w *World) Snapshot() (*Snapshot, error) {
 		s.Stations = append(s.Stations, st)
 	}
 	return s, nil
+}
+
+// Hash identifies the world by its snapshot: two worlds have the same hash
+// when their snapshots are the same.
+func (w *World) Hash() (string, error) {
+	s, err := w.Snapshot()
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(s)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(b)), nil
 }
 
 // Build makes the world the snapshot describes and finalizes it. It reports

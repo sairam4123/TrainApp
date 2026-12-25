@@ -12,6 +12,16 @@ import (
 func Print(w io.Writer, title string, r *Report) error {
 	u := r.Utilization
 	fmt.Fprintf(w, "KPIs, %s: %d/%d trains finished, t=%.1f-%.1f\n", title, r.Finished, r.Trains, u.FromMin, u.ToMin)
+	if r.StartMin != nil {
+		behind := 0.0
+		for _, t := range r.PerTrain {
+			if t.StartDelayMin != nil && t.DelayMin != nil {
+				behind += *t.StartDelayMin
+			}
+		}
+		fmt.Fprintf(w, "  only from t=%.1f on, where the run was started; left out: %.1f min of delay the trains had by then, and %s that had finished\n",
+			*r.StartMin, behind, count(r.FinishedBefore, "train"))
+	}
 	if len(r.Unfinished) > 0 {
 		fmt.Fprintf(w, "  not finished, left out of delay: %s\n", strings.Join(r.Unfinished, ", "))
 	}

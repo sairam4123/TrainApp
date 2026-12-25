@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"trainapp/des"
 	"trainapp/railway/ids"
 	"trainapp/railway/ops"
 )
@@ -83,12 +84,18 @@ func LoadOverrides(path string) ([]Override, error) {
 }
 
 // ApplyOverrides applies each override from the start, or schedules it for
-// its time. Call it after Init.
+// its time. Call it after Init. In a run started from a state (Sim.Start),
+// one whose time is already past applies from the start, and one the state
+// already holds, applied or still to come, is left as it is there: a run's
+// whole list can be given again.
 func (s *Sim) ApplyOverrides(overrides []Override) error {
 	var errs []error
 	for i, o := range overrides {
+		if s.prec != nil && s.prec.holdsAlready(o) {
+			continue
+		}
 		var err error
-		if o.T == nil {
+		if o.T == nil || (s.Start != nil && *o.T < s.CurTime()+des.MinDeltaTime) {
 			err = s.Override(o)
 		} else {
 			err = s.OverrideAt(*o.T, o)
@@ -106,8 +113,36 @@ func (s *Sim) Override(o Override) error {
 	if err := s.checkOverride(o); err != nil {
 		return err
 	}
-	s.applyOverride(o)
+	s.applyOverride(s.prec.tell(o))
 	return nil
+}
+
+// tell adds an override to those the sim was given.
+func (p *precedence) tell(o Override) *told {
+	x := &told{o: o}
+	p.told = append(p.told, x)
+	return x
+}
+
+// holdsAlready reports whether the override is one of those in the state the
+// run started from, each of which answers for one given again.
+func (p *precedence) holdsAlready(o Override) bool {
+	for _, x := range p.told {
+		if x.saved && !x.matched && x.o.Same(o) {
+			x.matched = true
+			return true
+		}
+	}
+	return false
+}
+
+// Same reports whether two overrides ask for the same at the same time.
+func (o Override) Same(b Override) bool {
+	if (o.T == nil) != (b.T == nil) || (o.T != nil && *o.T != *b.T) {
+		return false
+	}
+	o.T, b.T = nil, nil
+	return o == b
 }
 
 // OverrideAt applies an override at the given sim time. Call it after Init, or
@@ -116,8 +151,12 @@ func (s *Sim) OverrideAt(at float64, o Override) error {
 	if err := s.checkOverride(o); err != nil {
 		return err
 	}
-	_, err := s.des.Add(at, ops.PrecedenceOverride, o, "")
-	return err
+	x := &told{o: o}
+	if _, err := s.des.Add(at, ops.PrecedenceOverride, x, ""); err != nil {
+		return err
+	}
+	s.prec.told = append(s.prec.told, x)
+	return nil
 }
 
 func (s *Sim) checkOverride(o Override) error {
@@ -178,15 +217,17 @@ func (s *Sim) checkOverride(o Override) error {
 }
 
 // applyOverride makes the change and has the train affected looked at again.
-func (s *Sim) applyOverride(o Override) {
-	p := s.prec
+func (s *Sim) applyOverride(x *told) {
+	p, o := s.prec, x.o
+	x.applied = true
+	var ended *Decision
 	train := ids.TrainID{Number: o.Train}
 	switch o.Action {
 	case OverrideRelease:
 		p.vetoed[o.Decision] = true
 		if d := p.current[o.Decision]; d != nil && d.Status == StatusActive {
 			p.end(d, StatusOverridden)
-			train = d.Train
+			train, ended = d.Train, d
 		}
 	case OverrideHold:
 		p.manual[train] = append(p.manual[train], manualHold{forTrain: ids.TrainID{Number: o.For}, stn: ids.StnCode(o.Station), arrived: o.Until == HoldUntilArrived})
@@ -199,6 +240,7 @@ func (s *Sim) applyOverride(o Override) {
 		}
 	}
 	p.invalidate()
+	p.noteApplied(x, ended)
 	if s.running {
 		s.logOverride(o, "applied", "")
 	} else {

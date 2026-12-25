@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+	"trainapp/railway/kpi/report"
 
 	"github.com/charmbracelet/x/ansi"
 	"trainapp/visualization/compare"
@@ -59,6 +61,18 @@ func (m *cmpModel) summaryPanels() []panel {
 		if len(lines) > 0 {
 			out = append(out, panel{title: b.title, lines: lines})
 		}
+	}
+	// what an operator overrode in each run and not in A, and what came of it
+	var lines []string
+	for i := 1; i < len(m.reps); i++ {
+		for _, o := range m.reps[i].Overrides {
+			if !slices.ContainsFunc(m.reps[0].Overrides, func(a report.Override) bool { return a.Detail == o.Detail && a.AtMin == o.AtMin }) {
+				lines = append(lines, dim.Render(letters[i]+" "+o.OutcomeText()+": ")+o.Detail)
+			}
+		}
+	}
+	if len(lines) > 0 {
+		out = append(out, panel{title: "overrides", lines: lines})
 	}
 	return out
 }

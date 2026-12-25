@@ -162,6 +162,7 @@ type precedence struct {
 	pinned   map[pinKey]string
 	disabled map[ids.TrainID]bool
 	early    []Override // applied before Run, logged when it starts
+	told     []*told    // every override given, and what became of it (overrideresult.go)
 }
 
 func newPrecedence(s *Sim, cfg *PrecedenceConfig) *precedence {
@@ -413,6 +414,9 @@ func (p *precedence) evaluate(req *RouteRequest) verdict {
 		p.finishPlatform(id, t.Schedule()[t.StopIndex()].StnCode)
 	}
 	if p.disabled[id] {
+		for _, x := range p.openHolds(id, p.placeOf(t)) {
+			p.refuse(x, "precedence is off for it")
+		}
 		p.syncHolds(t, nil)
 		return verdict{}
 	}
@@ -511,6 +515,7 @@ func (p *precedence) evaluate(req *RouteRequest) verdict {
 		}
 	}
 	if trailing {
+		p.noteKept(t, at, chosen, held)
 		p.syncDefers(t, at, chosen, len(held) == 0)
 	}
 	if req.Entry && len(held) > 0 {
@@ -830,7 +835,16 @@ func (p *precedence) tryHold(t *ops.Train, c conflict, at string, held []*Decisi
 	s := p.sim
 	now := s.CurTime()
 	id := holdID(t.ID(), c.For, at)
-	if p.vetoed[id] || (p.expired[id] && !c.manual) {
+	if p.vetoed[id] {
+		if c.manual {
+			for _, x := range p.openHold(t.ID(), c.For, at) {
+				p.refuse(x, "another override released it")
+			}
+		}
+		p.noteVetoed(t, id, c, at, held)
+		return nil
+	}
+	if p.expired[id] && !c.manual {
 		return nil
 	}
 	d := p.current[id]
@@ -867,10 +881,20 @@ func (p *precedence) tryHold(t *ops.Train, c conflict, at string, held []*Decisi
 		}
 	}
 	if reason := p.ruledOut(t, c, held); reason != "" {
+		if c.manual {
+			for _, x := range p.openHold(t.ID(), c.For, at) {
+				p.refuse(x, reason)
+			}
+		}
 		p.skip(t, id, c, at, reason)
 		return nil
 	}
 	delete(p.skipped, id)
+	if c.manual {
+		for _, x := range p.openHold(t.ID(), c.For, at) {
+			p.settle(x, OutcomeTook, fmt.Sprintf("%s held for %s at %s", t.Number, c.For, at))
+		}
+	}
 
 	if d == nil {
 		d = &Decision{ID: id, Action: ActionHold, Train: t.ID(), For: c.For, At: at, Status: StatusActive, Source: SourceAuto, Rule: p.rule.Name(), Since: now}
@@ -1059,6 +1083,7 @@ func (p *precedence) syncHolds(t *ops.Train, held []*Decision) {
 			p.current[d.ID] = d
 			p.all = append(p.all, d)
 			s.logHold(d)
+			p.noteHeld(d)
 			if d.Source == SourceAuto {
 				// just past the limit, so float noise cannot leave it short.
 				// Not noted in reviewAt: a review at the expected end, if
@@ -1188,7 +1213,11 @@ func (p *precedence) granted(req *RouteRequest, k int, last *infra.TrackSegment)
 		delete(p.heldSince, t.ID())
 	}
 	pf := platformOf(req.Station, last)
-	if pf == nil || p.disabled[t.ID()] {
+	if pf == nil {
+		return
+	}
+	p.notePlatform(req, k, pf)
+	if p.disabled[t.ID()] {
 		return
 	}
 	reason, forTrain := p.changeReason(t, k, req.Station, pf)
@@ -1237,8 +1266,8 @@ func (p *precedence) forget(t *ops.Train) {
 		p.finishPlatform(id, sp.StnCode)
 	}
 	delete(p.manual, id)
-	for _, ds := range p.holds {
-		for _, d := range ds {
+	for _, held := range p.sim.trains { // a fixed order
+		for _, d := range p.holds[held.ID()] {
 			if d.For == id {
 				p.review(d, p.sim.CurTime())
 			}

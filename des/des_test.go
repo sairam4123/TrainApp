@@ -123,3 +123,45 @@ func TestIDMatchesDeliveredEvent(t *testing.T) {
 		t.Fatalf("ID() = %d, want %d", ev.ID(), id)
 	}
 }
+
+func TestRestoredQueueDeliversTheSame(t *testing.T) {
+	d := &DES[string]{}
+	d.Init()
+	d.Add(1, "first", nil, "")
+	d.Add(3, "c", nil, "")
+	d.Add(2, "a", nil, "")
+	d.Add(2, "b", nil, "")
+	gone, _ := d.Add(1.5, "gone", nil, "")
+	d.NextEvent()
+	d.Cancel(gone)
+	if at, ok := d.Peek(); !ok || at != 2 {
+		t.Fatalf("Peek = %v, %v, want 2", at, ok)
+	}
+
+	r := &DES[string]{}
+	ids, err := r.Restore(d.CurTime, d.Pending())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.CurTime != 1 || r.Len() != 3 || len(ids) != 3 {
+		t.Fatalf("restored at %v with %d events, ids %v", r.CurTime, r.Len(), ids)
+	}
+	r.Add(2, "d", nil, "") // after those restored
+	if !r.Cancel(ids[0]) {
+		t.Error("the id Restore returned does not cancel its event")
+	}
+	got := ""
+	for {
+		ev, ok := r.NextEvent()
+		if !ok {
+			break
+		}
+		got += ev.Type
+	}
+	if got != "bdc" {
+		t.Errorf("got %q, want bdc", got)
+	}
+	if _, err := r.Restore(5, []Event[string]{{Time: 4}}); err == nil {
+		t.Error("an event before the start was accepted")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"trainapp/railway/infra"
 	"trainapp/railway/kpi/report"
@@ -472,15 +473,29 @@ func capacity(u *Utilization, cfg *UIC406, c *Collector, end float64, free map[s
 
 	run := blockingOf(c.occs, end, -1)
 	var plan *spans
+	alone := spans{by: map[string][]blockTime{}} // the whole of each solo run
 	if free != nil {
 		p := spans{by: map[string][]blockTime{}}
-		// each train's solo run, in the order the run added them
-		for _, t := range run.trains {
+		// each train's solo run, in the order the run added them; those that
+		// had left when a run was started from a state set a headway too
+		trains := slices.Clone(run.trains)
+		for _, o := range c.past {
+			if !slices.Contains(trains, o.train) {
+				trains = append(trains, o.train)
+			}
+		}
+		for _, t := range trains {
 			fr, ok := free[t]
 			if !ok {
 				continue
 			}
 			solo := blockingOf(fr.occs, fr.end, cfg.MaxSetupMin)
+			alone.trains = append(alone.trains, solo.trains...)
+			maps.Copy(alone.by, solo.by)
+			if c.from != nil {
+				// planned from the start of the run on, as it ran
+				solo = blockingOf(occsFrom(fr.occs, fr.end, c.from.T), fr.end, cfg.MaxSetupMin)
+			}
 			for _, st := range solo.trains {
 				p.trains = append(p.trains, st)
 				p.by[st] = solo.by[st]
@@ -514,14 +529,14 @@ func capacity(u *Utilization, cfg *UIC406, c *Collector, end float64, free map[s
 		g.Plan = &p
 		if irFigure && g.Kind == report.GroupSection {
 			by := map[string]staircase{}
-			for _, t := range plan.trains {
-				for _, bt := range plan.by[t] {
+			for _, t := range alone.trains {
+				for _, bt := range alone.by[t] {
 					if group[bt.track] == g.Name {
 						by[t] = append(by[t], bt)
 					}
 				}
 			}
-			g.Headway = slowest(plan.trains, by, blocks[g.Name], e)
+			g.Headway = slowest(alone.trains, by, blocks[g.Name], e)
 		}
 	}
 	u.LineCapacity = lineCapacity(u.Capacity)

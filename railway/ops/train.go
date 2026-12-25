@@ -49,6 +49,10 @@ type Train struct {
 	// slowEntry is a slow_entry disruption's speed, 0 for none (see
 	// Disruption).
 	slowEntry units.MetersPerMin
+	// lateEntry is set once a late_entry disruption has moved the first
+	// point's ArrTime, and plannedEntry is what it was
+	lateEntry    bool
+	plannedEntry float64
 
 	route *interlocking.Route // route the front of the train is on
 	ma    *MovementAuthority  // authority on route
@@ -106,7 +110,8 @@ func (t *Train) Schedule() []*SchedulePoint {
 // sim: the same schedule and any disruptions on it, with nothing run yet.
 func (t *Train) Clone() *Train {
 	c := &Train{Name: t.Name, Number: t.Number, MaxSpeed: t.MaxSpeed, Class: t.Class, Priority: t.Priority,
-		Stock: t.Stock, Length: t.Length, Accel: t.Accel, Brake: t.Brake, EntrySpeed: t.EntrySpeed, slowEntry: t.slowEntry, Forms: t.Forms}
+		Stock: t.Stock, Length: t.Length, Accel: t.Accel, Brake: t.Brake, EntrySpeed: t.EntrySpeed, slowEntry: t.slowEntry,
+		lateEntry: t.lateEntry, plannedEntry: t.plannedEntry, Forms: t.Forms}
 	for _, sp := range t.schedule {
 		cp := *sp
 		cp.ActArrTime, cp.ActDeptTime, cp.ActPfNo = -1, -1, ""
@@ -203,6 +208,16 @@ func (t *Train) Authorize(ma *MovementAuthority) error {
 	t.ma = ma
 	t.route = ma.Route()
 	return nil
+}
+
+// Resume puts the train back where it was partway through a run, for
+// starting from a saved state: heading to or at schedule point stop, on route
+// under authority ma (either may be nil), occupying body with its front at
+// odo on its odometer.
+func (t *Train) Resume(stop int, route *interlocking.Route, ma *MovementAuthority, body []BodyStep, odo float64) {
+	t.curSchedulePoint = stop
+	t.route, t.ma = route, ma
+	t.body, t.odo = body, odo
 }
 
 // ClearMovement drops the train's route and authority, e.g. when it leaves the

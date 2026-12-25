@@ -135,7 +135,31 @@ func main() {
 	kpiPath := flag.String("kpi", "", "also write the KPI report to this file (JSON)")
 	scenarioPath := flag.String("scenario", "", "run a scenario file (JSON): its world, schedule (or timetable), profile and disruptions, in place of -world, -schedule, -priorities and -disruptions")
 	rule := flag.String("rule", "", "precedence rule in place of the profile's: a hold rule's name (thresholds, weighted), or off to run without precedence")
+	statePath := flag.String("state", "", "carry on from a state file (JSON) that -save-state wrote, instead of starting afresh; the world and the schedule must be those it was saved from")
+	saveStatePath := flag.String("save-state", "", "also write the run's state at -state-at to this file (JSON), which -state can carry on from")
+	stateAt := flag.Float64("state-at", 0, "with -save-state, when to save, in sim minutes: the first settled moment from then on")
+	stateOnly := flag.Bool("state-only", false, "with -save-state, stop once the state is saved, with no KPIs")
+	outDir := flag.String("out", ".", "folder the run's logs/ and dumps/ are written in")
 	flag.Parse()
+
+	stateAtSet := false
+	flag.Visit(func(f *flag.Flag) { stateAtSet = stateAtSet || f.Name == "state-at" })
+	if (*saveStatePath != "") != stateAtSet {
+		log.Fatal("-save-state and -state-at go together: a file, and when to save")
+	}
+	if *stateOnly && (*saveStatePath == "" || *timetablePath != "" || *kpiPath != "") {
+		log.Fatal("-state-only goes with -save-state, and without -kpi and -timetable: the run stops partway")
+	}
+	var start *sim.State
+	if *statePath != "" {
+		var err error
+		if start, err = sim.LoadState(*statePath); err != nil {
+			log.Fatal(err)
+		}
+		if stateAtSet && *stateAt < start.T {
+			log.Fatalf("-state-at %g is before the state the run starts from, t=%.2f", *stateAt, start.T)
+		}
+	}
 
 	var disruptions []ops.Disruption
 	var plan *timetable.Timetable // the scenario's timetable, if it runs one
@@ -228,7 +252,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	s := &sim.Sim{LogFormat: sim.LogFormat(*logFormat)}
+	s := &sim.Sim{LogFormat: sim.LogFormat(*logFormat), Start: start, OutputDir: *outDir}
 	s.SetWorld(world)
 	if sc != nil {
 		sc.Configure(s)
@@ -263,8 +287,17 @@ func main() {
 	if err := s.Init(); err != nil {
 		log.Fatal(err)
 	}
+	if start != nil {
+		fmt.Printf("starting from %s, t=%.2f\n", *statePath, start.T)
+		for _, note := range s.StartNotes() {
+			fmt.Fprintf(os.Stderr, "warning: %s\n", note)
+		}
+	}
+	var planOverrides []sim.Override // a timetable's own, not an operator's
 	if keepPlan {
-		if err := s.ApplyOverrides(plan.PlanOverrides()); err != nil {
+		planOverrides = plan.PlanOverrides()
+		// a state has them in it already, and they are passed over
+		if err := s.ApplyOverrides(planOverrides); err != nil {
 			log.Fatal(err)
 		}
 	}
@@ -278,14 +311,37 @@ func main() {
 		}
 	}
 
+	var stateErr error
+	var savedAt float64
+	if *saveStatePath != "" {
+		s.SaveStateAt(*stateAt, func(st *sim.State, err error) {
+			if err == nil {
+				err = st.Save(*saveStatePath)
+			}
+			if stateErr = err; err == nil {
+				savedAt = st.T
+			}
+			if *stateOnly {
+				s.Stop()
+			}
+		})
+	}
+
 	var prog *progress
 	if *showProgress {
 		prog = newProgress(*worldName, s)
 	}
-	coll := kpi.NewCollector()
+	coll := kpi.Watch(s)
 	runErr, err := runRecorded(s, *recordPath, prog, coll)
 	if err != nil {
 		log.Fatal(err)
+	}
+
+	if *saveStatePath != "" && stateErr == nil {
+		fmt.Printf("state at t=%.2f written to %s\n", savedAt, *saveStatePath)
+	}
+	if *stateOnly && runErr == nil && stateErr == nil {
+		return
 	}
 
 	exited := 0
@@ -310,8 +366,15 @@ func main() {
 		}
 		fmt.Printf("precedence: %d holds, %d platform changes (PRECEDENCE_* and PLATFORM_CHANGE in the log)\n", holds, len(ds)-holds)
 	}
+	told := operatorOverrides(s.OverrideResults(), planOverrides)
+	for _, r := range told {
+		fmt.Printf("override: %s: %s\n", strings.ReplaceAll(string(r.Outcome), "_", " "), r.Detail)
+	}
 	if runErr != nil {
 		log.Fatal(runErr)
+	}
+	if stateErr != nil {
+		log.Fatalf("-save-state: %v", stateErr)
 	}
 
 	kpiCfg, err := kpi.ConfigOf(s.Priorities)
@@ -322,14 +385,14 @@ func main() {
 	if err != nil {
 		fmt.Printf("free running: %v\n", err)
 	}
-	reports := map[string]*kpi.Report{"run": kpi.Compute(s, coll, kpi.Options{Config: kpiCfg, Free: free, Disruptions: disruptions})}
+	reports := map[string]*kpi.Report{"run": kpi.Compute(s, coll, kpi.Options{Config: kpiCfg, Free: free, Disruptions: disruptions, Overrides: told})}
 	fmt.Println()
 	if err := kpi.Print(os.Stdout, "run", reports["run"]); err != nil {
 		log.Fatal(err)
 	}
 
 	if *timetablePath != "" {
-		check, err := writeTimetable(s, *timetablePath, *checkRecordPath, *checkPrecedence, *showProgress)
+		check, err := writeTimetable(s, *timetablePath, *checkRecordPath, *checkPrecedence, *outDir, *showProgress)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -350,6 +413,21 @@ func main() {
 		}
 		fmt.Printf("KPIs written to %s\n", *kpiPath)
 	}
+}
+
+// operatorOverrides are the results of the overrides other than the
+// timetable's own, plan.
+func operatorOverrides(results []sim.OverrideResult, plan []sim.Override) []sim.OverrideResult {
+	plan = slices.Clone(plan)
+	var out []sim.OverrideResult
+	for _, r := range results {
+		if i := slices.IndexFunc(plan, r.Override.Same); i >= 0 {
+			plan = slices.Delete(plan, i, i+1)
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 // demoTrains is perWay trains each way between TPJ and KKDI, calling at PDKT
@@ -501,7 +579,7 @@ func checkMode(prio *sim.PriorityConfig, override string) (string, error) {
 // writeTimetable turns the finished run into a timetable, rounds it, runs it
 // again as timed trains to check it holds, prints it and writes it to path.
 // checkPrecedence, if set, replaces the profile's check_precedence.
-func writeTimetable(s *sim.Sim, path, checkRecordPath, checkPrecedence string, showProgress bool) (*checkRun, error) {
+func writeTimetable(s *sim.Sim, path, checkRecordPath, checkPrecedence, outDir string, showProgress bool) (*checkRun, error) {
 	var raw json.RawMessage
 	if s.Priorities != nil {
 		raw = s.Priorities.Timetable
@@ -518,7 +596,7 @@ func writeTimetable(s *sim.Sim, path, checkRecordPath, checkPrecedence string, s
 	}
 	tt := timetable.Round(timetable.FromRun(s, cfg), cfg)
 
-	check, err := timetable.NewCheckSim(s.World(), s.Priorities, tt, cfg.CheckPrecedence, filepath.Join("logs", "check"))
+	check, err := timetable.NewCheckSim(s.World(), s.Priorities, tt, cfg.CheckPrecedence, filepath.Join(outDir, "logs", "check"))
 	if err != nil {
 		return nil, fmt.Errorf("check run: %w", err)
 	}

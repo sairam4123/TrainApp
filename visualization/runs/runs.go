@@ -20,7 +20,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,6 +28,7 @@ import (
 	"trainapp/railway/kpi"
 	"trainapp/railway/scenario"
 	"trainapp/railway/timetable"
+	"trainapp/visualization/bin"
 	"trainapp/visualization/vizproto"
 
 	tea "charm.land/bubbletea/v2"
@@ -390,38 +390,8 @@ func Interrupted(err error) bool {
 	return errors.As(err, &exit) && exit.ExitCode() == ExitInterrupted
 }
 
-// FindBin finds one of the commands: in dir if set, else next to this one,
-// in dist/ or on $PATH. hint says how to build it. On Windows it looks for
-// name.exe.
-func FindBin(name, dir, hint string) (string, error) {
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	if dir != "" {
-		p := filepath.Join(dir, name)
-		if !IsFile(p) {
-			return "", fmt.Errorf("no %s in %s", name, dir)
-		}
-		return p, nil
-	}
-	var tried []string
-	if exe, err := os.Executable(); err == nil {
-		tried = append(tried, filepath.Dir(exe))
-	}
-	tried = append(tried, "dist")
-	for _, d := range tried {
-		if p := filepath.Join(d, name); IsFile(p) {
-			return filepath.Abs(p)
-		}
-	}
-	if p, err := exec.LookPath(name); err == nil {
-		return p, nil
-	}
-	return "", fmt.Errorf("no %s next to this command, in dist/ or on $PATH: %s", name, hint)
-}
+// FindBin finds one of the commands (bin.Find).
+func FindBin(name, dir, hint string) (string, error) { return bin.Find(name, dir, hint) }
 
 // IsFile reports whether p is a regular file.
-func IsFile(p string) bool {
-	fi, err := os.Stat(p)
-	return err == nil && fi.Mode().IsRegular()
-}
+func IsFile(p string) bool { return bin.IsFile(p) }

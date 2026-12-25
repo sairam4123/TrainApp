@@ -217,6 +217,10 @@ func (s *stats) delayFigures(rep *replay) []panel {
 		done = tui.Failed.Render(done)
 	}
 	run := []string{tui.Figure("trains", done)}
+	if r.StartMin != nil {
+		// started from a saved state: the figures are only from then on
+		run = append(run, tui.Figure("from", "t="+mins(*r.StartMin)+dim.Render(fmt.Sprintf(" · %d left before", r.FinishedBefore))))
+	}
 	if len(r.Unfinished) > 0 {
 		run = append(run, tui.Figure("unfinished", strings.Join(r.Unfinished, ", ")))
 	}
@@ -355,6 +359,12 @@ func (s *stats) trainDetail(rep *replay) (string, []string) {
 	var out []string
 	if t.DelayMin != nil {
 		out = append(out, tui.Figure("delay", colored(s.delayColor(*t.DelayMin), mins(*t.DelayMin)+" min")+dim.Render(" · ")+s.delayBandName(*t.DelayMin)))
+	}
+	if t.StartDelayMin != nil {
+		out = append(out, tui.Figure("at start", mins(*t.StartDelayMin)+" min"+dim.Render(" behind, left out")))
+	}
+	if t.LeftBefore {
+		out = append(out, tui.Figure("counted", dim.Render("no: it left before the run started")))
 	}
 	if t.LateMin != nil {
 		out = append(out, tui.Figure("late", colored(s.delayColor(*t.LateMin), mins(*t.LateMin)+" min")))

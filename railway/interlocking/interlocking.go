@@ -198,6 +198,54 @@ func (ilk *Interlocking) Turn(route *Route, to ids.TrainID) (*Route, error) {
 	}, nil
 }
 
+// Restore gives a train back a route it had partly run, as Entered, Left and
+// End had it: the tracks it is on are occupied, those ahead of it reserved,
+// and their switches set and locked. What it has left or given up is not
+// claimed. It is for starting from a saved state, not for a train that wants
+// a route (Reserve). On an error the interlocking is left partly restored.
+func (ilk *Interlocking) Restore(path *infra.Path, train ids.TrainID, left, entered, end int) (*Route, error) {
+	if train.IsZero() {
+		return nil, errors.New("interlocking: empty train id")
+	}
+	steps, err := path.Steps()
+	if err != nil {
+		return nil, fmt.Errorf("interlocking: route of %s: %w", train, err)
+	}
+	if left < 0 || left > entered || entered > end || end > len(steps) {
+		return nil, fmt.Errorf("interlocking: route of %s: left %d, entered %d and end %d do not fit its %d edges", train, left, entered, end, len(steps))
+	}
+	for i := left; i < end; i++ {
+		edge := steps[i].Edge
+		if err := ilk.tracks.reserve(edge, train); err != nil {
+			return nil, err
+		}
+		if err := ilk.switches.claim(edge, train); err != nil {
+			return nil, err
+		}
+		if i < entered {
+			if err := ilk.tracks.occupy(edge, train); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return &Route{train: train, path: path, steps: steps, left: left, entered: entered, end: end}, nil
+}
+
+// SetSwitch sets a switch block nobody has locked to one of its tracks. It
+// too is for starting from a saved state: a run sets switches by reserving
+// routes over them.
+func (ilk *Interlocking) SetSwitch(sb *infra.SwitchBlock, edge *infra.GraphEdge) error {
+	if !sb.Manages(edge) {
+		return fmt.Errorf("interlocking: switch %s has no track %s", sb.Id, edge.Track)
+	}
+	st := ilk.switches.state(sb)
+	if !st.lockedBy.IsZero() {
+		return fmt.Errorf("interlocking: switch %s is locked by %s", sb.Id, st.lockedBy)
+	}
+	st.active = edge
+	return nil
+}
+
 // Release gives up the part of the route the train has not entered yet. Edges
 // the train occupies stay occupied until it Leaves them. It returns the
 // tracks freed.

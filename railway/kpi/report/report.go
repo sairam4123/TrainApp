@@ -3,6 +3,8 @@
 // Package kpi works them out.
 package report
 
+import "strings"
+
 // Track kinds.
 const (
 	KindBlock    = "block"    // a running line between stations, outside every station's area
@@ -213,6 +215,15 @@ type TrackUse struct {
 
 // Report is a run's KPIs.
 type Report struct {
+	// StartMin is when the run started, if it was started from a saved
+	// state; nil for a whole run. Everything is then measured from it: the
+	// delays leave out what each train had lost by then
+	// (Train.StartDelayMin) and are negative where one made up time, and
+	// only the minutes after it count. FinishedBefore are the trains that
+	// had left by then: in PerTrain, but not counted anywhere.
+	StartMin       *float64 `json:"start_min,omitempty"`
+	FinishedBefore int      `json:"finished_before,omitempty"`
+
 	Trains     int      `json:"trains"`
 	Finished   int      `json:"finished"`
 	Unfinished []string `json:"unfinished,omitempty"`
@@ -244,7 +255,38 @@ type Report struct {
 	// percent, a Pareto chart marks off its vital few at. 0 in older files;
 	// see Pareto.
 	ParetoPct float64 `json:"pareto_pct,omitempty"`
+	// Overrides are the operator's overrides of precedence decisions, those
+	// before StartMin included, and what became of each.
+	Overrides []Override `json:"overrides,omitempty"`
 }
+
+// What became of an override, as sim.OverrideOutcome.
+const (
+	OverrideTook    = "took_effect"
+	OverrideRefused = "refused"
+	OverrideTooLate = "too_late"
+	OverrideNever   = "never_came_up"
+)
+
+// Override is an operator's override and what became of it. Its first
+// fields are an overrides file's.
+type Override struct {
+	T        *float64 `json:"t,omitempty"`
+	Action   string   `json:"action"`
+	Decision string   `json:"decision,omitempty"`
+	Train    string   `json:"train,omitempty"`
+	For      string   `json:"for,omitempty"`
+	Station  string   `json:"station,omitempty"`
+	Pf       string   `json:"pf,omitempty"`
+	Until    string   `json:"until,omitempty"`
+
+	Outcome string  `json:"outcome,omitempty"`
+	Detail  string  `json:"detail,omitempty"`
+	AtMin   float64 `json:"at_min,omitempty"` // when that was settled
+}
+
+// OutcomeText is the outcome in words: "took effect".
+func (o Override) OutcomeText() string { return strings.ReplaceAll(o.Outcome, "_", " ") }
 
 // DefaultParetoPct is where a Pareto chart is cut without pareto_pct.
 const DefaultParetoPct = 80
@@ -437,10 +479,17 @@ type Train struct {
 	FreeRunMin *float64 `json:"free_run_min,omitempty"`
 	DelayMin   *float64 `json:"delay_min,omitempty"`
 	LateMin    *float64 `json:"late_min,omitempty"`
-	PrimaryMin float64  `json:"primary_min,omitempty"`
-	WaitMin    float64  `json:"wait_min"`
-	Waits      []Wait   `json:"waits,omitempty"`
-	Calls      []Call   `json:"calls,omitempty"`
+	// StartDelayMin and StartLateMin are the delay and the lateness the
+	// train had when the run was started from a state (Report.StartMin),
+	// which DelayMin and LateMin leave out. LeftBefore is set if it had
+	// left the world by then.
+	StartDelayMin *float64 `json:"start_delay_min,omitempty"`
+	StartLateMin  *float64 `json:"start_late_min,omitempty"`
+	LeftBefore    bool     `json:"left_before,omitempty"`
+	PrimaryMin    float64  `json:"primary_min,omitempty"`
+	WaitMin       float64  `json:"wait_min"`
+	Waits         []Wait   `json:"waits,omitempty"`
+	Calls         []Call   `json:"calls,omitempty"`
 	// Losses split DelayMin by place and cause; empty without it.
 	Losses []Loss `json:"losses,omitempty"`
 }

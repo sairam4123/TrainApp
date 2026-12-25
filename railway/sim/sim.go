@@ -44,15 +44,29 @@ type Sim struct {
 	// check prevents, e.g. in a demo; a run with it may end in a deadlock.
 	NoDeadlockAvoidance bool
 
+	// Start, if set before Init, is a saved state the run carries on from
+	// (state.go) instead of starting afresh: Init puts the trains, the
+	// interlocking and the dispatcher back as they were.
+	Start *State
+
 	// rake links (rake.go): the train each train's rake forms, and the
 	// reverse; each train's turnaround time
 	forms, formedBy map[ids.TrainID]*ops.Train
 	turnaround      map[ids.TrainID]units.Minutes
 
-	delayBands  []DelayBand // Priorities.DelayBands, smallest OverMin first
+	delayBands []DelayBand // Priorities.DelayBands, smallest OverMin first
+
+	saves []saveRequest // states still to be saved, earliest first
+	// scheduleHash identifies the trains as planned (ops.ScheduleHash), or
+	// scheduleErr says why they have none
+	scheduleHash string
+	scheduleErr  error
+	notes        []string // see StartNotes
+
 	log         *slog.Logger
 	initialized bool
 	running     bool
+	stopped     bool  // Stop was called
 	err         error // first fatal error; stops the run
 }
 
@@ -99,6 +113,12 @@ func (s *Sim) Init() error {
 			return err
 		}
 	}
+	s.scheduleHash, s.scheduleErr = ops.ScheduleHash(s.trains)
+	if s.Start != nil {
+		if err := s.checkStart(); err != nil {
+			return err
+		}
+	}
 	if err := s.initPriorities(); err != nil {
 		return err
 	}
@@ -132,12 +152,20 @@ func (s *Sim) Init() error {
 			sim:   s,
 			train: train,
 		}
+		if s.Start != nil {
+			continue // restore puts back what is pending
+		}
 		if s.formedBy[train.ID()] != nil {
 			continue // formed from another's rake, not entering
 		}
 		first := train.Schedule()[0]
 		if _, err := s.des.Add(first.ArrTime-des.MinDeltaTime, ops.WorldEntered, train, train.Number); err != nil {
 			return fmt.Errorf("train %s: %w", train.Number, err)
+		}
+	}
+	if s.Start != nil {
+		if err := s.restore(s.Start); err != nil {
+			return fmt.Errorf("sim: starting from a state: %w", err)
 		}
 	}
 	s.initialized = true
@@ -276,6 +304,10 @@ func (s *Sim) clearDumps() error {
 	return nil
 }
 
+// Stop has Run return before its next event, with the trains where they are.
+// Call it during Run, e.g. once SaveStateAt has the state it was for.
+func (s *Sim) Stop() { s.stopped = true }
+
 // Run processes events until none are left or a fatal error occurs.
 func (s *Sim) Run() error {
 	if !s.initialized {
@@ -303,7 +335,13 @@ func (s *Sim) Run() error {
 		return err
 	}
 
+	s.stopped = false
 	for s.err == nil {
+		s.saveDue()
+		if s.stopped {
+			s.saveMissed()
+			return nil
+		}
 		ev, ok := s.NextEvent()
 		if !ok {
 			break
@@ -313,6 +351,7 @@ func (s *Sim) Run() error {
 			s.Observer.AfterEvent(ev)
 		}
 	}
+	s.saveMissed()
 
 	for _, st := range s.Status() {
 		if st.Phase != phaseExited.String() {
@@ -340,7 +379,7 @@ func (s *Sim) handle(ev des.Event[ops.RailwayEvent]) {
 		s.prec.invalidate()
 	}
 	if ev.Type == ops.PrecedenceOverride {
-		s.applyOverride(ev.Data.(Override))
+		s.applyOverride(ev.Data.(*told))
 		return
 	}
 	if ev.TrainID == "" {
@@ -363,9 +402,9 @@ type TrainStatus struct {
 	Delay    units.Minutes // how late it is running now
 	// HeldFor lists the trains it is held back for (see precedence.go).
 	HeldFor []ids.TrainID
-	// EdgeExit is when the front is due to leave the track it is on. It is
-	// set while the train is running.
-	EdgeExit float64
+	// EdgeEnter is when the front entered the track it is on, and EdgeExit
+	// when it is due to leave it. They are set while the train is running.
+	EdgeEnter, EdgeExit float64
 	// Keys are the front's place and speed on the track it is on where its
 	// acceleration changes, from when the speed curve's part of the track
 	// begins (see Key). Set while a train that accelerates or brakes runs
@@ -388,7 +427,7 @@ func (s *Sim) Status() []TrainStatus {
 		if tc, ok := s.trainCtrllers[t.ID()]; ok {
 			st.Phase = tc.phase.String()
 			if tc.phase == phaseRunning {
-				st.EdgeExit = tc.edgeExit
+				st.EdgeEnter, st.EdgeExit = tc.since, tc.edgeExit
 				st.Keys = tc.keys()
 			}
 			st.Priority = s.Priority(t.ID())

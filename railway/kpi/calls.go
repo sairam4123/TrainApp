@@ -13,12 +13,21 @@ import (
 // than running free.
 
 // callsOf works out the train's calls against its free running, which may
-// be nil.
-func callsOf(t *ops.Train, free *FreeRun) []Call {
+// be nil. from is where it was at the start of a run started from a state,
+// else nil: the delays are then over what it had at the start, and points
+// it had been at by then have none.
+func callsOf(t *ops.Train, free *FreeRun, from *trainStart) []Call {
 	sched := t.Schedule()
 	out := make([]Call, len(sched))
 	var leftDelay *float64 // the delay leaving the point before
 	timed := isTimed(t)
+	arrived, departed, delay, late := 0, 0, 0.0, 0.0
+	if from != nil {
+		arrived, departed, delay, late = from.arrived, from.k, from.delay, from.late
+		if from.k > 0 && !from.standing {
+			leftDelay = ptr(0)
+		}
+	}
 	for k, sp := range sched {
 		c := Call{Stn: sp.StnCode.String(), Pass: sp.IsPass(), ArrMin: sp.ActArrTime, DepMin: sp.ActDeptTime}
 		planned := sp.ArrTime
@@ -30,32 +39,36 @@ func callsOf(t *ops.Train, free *FreeRun) []Call {
 			if k == 0 {
 				at = sp.ActDeptTime
 			}
-			if at >= 0 {
-				c.LateMin = ptr(max(at-planned, 0))
+			if at >= 0 && (k >= arrived || k == 0 && k >= departed) {
+				c.LateMin = ptr(max(at-planned, 0) - late)
 			}
 		}
 		if free != nil && k < len(free.Calls) {
 			fc := free.Calls[k]
 			var arrDelay, depDelay *float64
-			if sp.ActArrTime >= 0 && fc.ArrMin >= 0 {
-				arrDelay = ptr(sp.ActArrTime - fc.ArrMin)
+			if sp.ActArrTime >= 0 && fc.ArrMin >= 0 && k >= arrived {
+				arrDelay = ptr(sp.ActArrTime - fc.ArrMin - delay)
 				if k == 0 {
 					c.ApproachMin = arrDelay // getting onto the line
 				} else if leftDelay != nil {
 					c.ApproachMin = ptr(*arrDelay - *leftDelay)
 				}
 			}
-			if sp.ActDeptTime >= 0 && fc.DepMin >= 0 {
-				depDelay = ptr(sp.ActDeptTime - fc.DepMin)
+			if sp.ActDeptTime >= 0 && fc.DepMin >= 0 && k >= departed {
+				depDelay = ptr(sp.ActDeptTime - fc.DepMin - delay)
 				if arrDelay != nil {
 					c.StationMin = ptr(*depDelay - *arrDelay)
+				} else if k < arrived {
+					c.StationMin = depDelay // it stood here at the start
 				}
 			}
 			c.DelayMin = arrDelay
 			if k == 0 {
 				c.DelayMin = depDelay
 			}
-			leftDelay = depDelay
+			if k >= departed {
+				leftDelay = depDelay
+			}
 		}
 		out[k] = c
 	}
@@ -96,6 +109,9 @@ func stationDelays(trains []Train, order []StationUse, cfg Config) []StationDela
 				lates[c.Stn] = append(lates[c.Stn], *c.LateMin)
 			}
 			if c.DelayMin == nil {
+				if c.StationMin != nil {
+					sd.StationMin += *c.StationMin // stood here when the run started from a state
+				}
 				continue
 			}
 			sd.Calls++
@@ -157,8 +173,10 @@ func punctuality(delays []float64, cfg Config) []Punctuality {
 // blockDelays sums up, for each block, how much longer each train took over
 // it than running free, in the order of tracks (the line's). Only the time
 // on a block the free run took too is counted: a train sent another way has
-// nothing to compare with.
-func blockDelays(w *infra.World, trains []*ops.Train, free map[string]FreeRun, tracks []TrackUse) []BlockDelay {
+// nothing to compare with. In a run started from a state, from, a block left
+// before then does not count, and one a train was on counts by the share of
+// its time there that was still to come.
+func blockDelays(w *infra.World, trains []*ops.Train, free map[string]FreeRun, tracks []TrackUse, from *runStart) []BlockDelay {
 	name := map[string]string{} // track id to display name
 	for _, trk := range w.TrackGraph.ListTracks() {
 		name[trk.Id.String()] = trk.String()
@@ -179,6 +197,13 @@ func blockDelays(w *infra.World, trains []*ops.Train, free map[string]FreeRun, t
 				if v.Out < 0 || !ok {
 					continue
 				}
+				share := 1.0
+				if from != nil && v.In < from.at {
+					if v.Out <= from.at {
+						continue
+					}
+					share = (v.Out - from.at) / (v.Out - v.In)
+				}
 				trk := name[v.Track]
 				bd := byTrack[trk]
 				if bd == nil {
@@ -189,7 +214,7 @@ func blockDelays(w *infra.World, trains []*ops.Train, free map[string]FreeRun, t
 					counted[[2]string{trk, t.Number}] = true
 					bd.Trains++
 				}
-				gained := (v.Out - v.In) - freeMin
+				gained := ((v.Out - v.In) - freeMin) * share
 				bd.GainedMin += gained
 				if gained > bd.WorstMin {
 					bd.Worst, bd.WorstMin = t.Number, gained

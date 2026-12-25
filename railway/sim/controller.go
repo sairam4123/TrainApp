@@ -68,8 +68,10 @@ type TrainController struct {
 
 	// the speed curve, over way: the step the front was on when it was
 	// planned, then the rest of the train's authority. wayHead is the step
-	// the front is on now.
+	// the front is on now. planned is what the curve was planned from, so a
+	// saved state can have the same one planned again.
 	curve   motion.Curve
+	planned motion.Way
 	way     []infra.Step
 	wayHead int
 	// anchor is when the front was where the curve's part of its step
@@ -99,6 +101,9 @@ type TrainController struct {
 	// off again; turnedOn is the route it was turned onto (see turn)
 	turned   bool
 	turnedOn *interlocking.Route
+	// reprioritized is set once the train's base priority has been changed
+	// during the run (SetPriorityAt)
+	reprioritized bool
 	// partway is set while the front runs the rest of the track it reversed
 	// on (setOff), until it enters the next
 	partway bool
@@ -334,6 +339,7 @@ func (tc *TrainController) OnEvent(event ops.RailwayEvent, data any) {
 		// waiting requests are ordered when they are next woken, so nothing
 		// else needs to change
 		train.Priority = data.(priorityChange).to
+		tc.reprioritized = true
 
 	case ops.TrackReleased, ops.WorldExited, ops.TrainReversed, ops.TrainForms, ops.TrainFormed:
 		// logged only
@@ -571,7 +577,8 @@ func (tc *TrainController) plan(off units.Meters, v units.MetersPerMin) {
 	}
 	tc.way = tc.ahead()
 	tc.wayHead = 0
-	tc.curve = motion.Plan(t, motion.Way{Behind: behind, Steps: tc.way, From: off, Speed: v, Stop: true})
+	tc.planned = motion.Way{Behind: behind, Steps: tc.way, From: off, Speed: v, Stop: true}
+	tc.curve = motion.Plan(t, tc.planned)
 }
 
 // position is where the front is now, metres along its step, and its speed.

@@ -34,7 +34,8 @@ type Recorder struct {
 	pending   []*vizproto.EventMsg
 }
 
-// New writes the hello message and the starting state.
+// New writes the hello message and the starting state: for a run started
+// from a sim.State, with its trains where they are.
 func New(w io.Writer, s *sim.Sim) (*Recorder, error) {
 	if s.Interlocking() == nil {
 		return nil, errors.New("record: create the recorder after Sim.Init")
@@ -174,6 +175,19 @@ func (r *Recorder) diff(ev *des.Event[ops.RailwayEvent]) {
 		switch edge := train.CurrentEdge(); {
 		case edge == nil:
 			msg.Track, msg.From, msg.To, msg.TStart, msg.TEnd, msg.Keys = "", "", "", 0, 0, nil
+		case !seen:
+			// in the world from the start: the run began from a state. A
+			// running train is sent as it was on entering its track, the
+			// others standing where their front is
+			step, _ := train.HeadStep()
+			now := round(r.sim.CurTime())
+			msg.Track = edge.Track.Id.String()
+			msg.From, msg.To = step.From.Id.String(), step.To.Id.String()
+			if st.Phase == "running" {
+				msg.TStart, msg.TEnd, msg.Keys = round(st.EdgeEnter), round(st.EdgeExit), keys(st.Keys)
+			} else {
+				msg.TStart, msg.TEnd, msg.Keys = now, now, []vizproto.Key{{T: now, Frac: standing(train)}}
+			}
 		case ev != nil && (ev.Type == ops.TrainReversed || ev.Type == ops.TrainFormed) && ev.TrainID == train.Number:
 			// it faces the other way, standing where its rear was: one key
 			// holds its front there

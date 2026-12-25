@@ -128,6 +128,10 @@ func (c *Collector) utilization(w *infra.World, end float64, trains []string) Ut
 			u.ToMin = max(u.ToMin, leave)
 		}
 	}
+	if c.from != nil {
+		u.FromMin = c.from.T
+		u.ToMin = max(u.ToMin, u.FromMin)
+	}
 	window := u.ToMin - u.FromMin
 
 	pl := places(w)
@@ -193,8 +197,9 @@ func (c *Collector) utilization(w *infra.World, end float64, trains []string) Ut
 // train added of those that covered the most blocks, from where it entered.
 // Tracks it never ran over rank last.
 func (c *Collector) lineOrder(pl map[ids.TrackID]place, trains []string) func(ids.TrackID) int {
+	ran := slices.Concat(c.past, c.occs)
 	blocks := map[string]map[ids.TrackID]bool{}
-	for _, o := range c.occs {
+	for _, o := range ran {
 		if _, inStn := pl[o.track.Id]; inStn {
 			continue
 		}
@@ -210,7 +215,7 @@ func (c *Collector) lineOrder(pl map[ids.TrackID]place, trains []string) func(id
 		}
 	}
 	order := map[ids.TrackID]int{}
-	for _, o := range c.occs {
+	for _, o := range ran {
 		if _, seen := order[o.track.Id]; o.train == best && !seen {
 			order[o.track.Id] = len(order)
 		}

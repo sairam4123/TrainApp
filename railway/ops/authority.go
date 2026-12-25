@@ -30,6 +30,18 @@ func NewMovementAuthority(world *infra.World, route *interlocking.Route) (*Movem
 	return &MovementAuthority{route: route, limit: nextLimit(world, route, route.Entered())}, nil
 }
 
+// RestoreAuthority is the authority a train had over route up to edge limit,
+// for starting from a saved state.
+func RestoreAuthority(route *interlocking.Route, limit int) (*MovementAuthority, error) {
+	if route == nil {
+		return nil, fmt.Errorf("movement authority needs a route")
+	}
+	if limit < 0 || limit >= route.Len() {
+		return nil, fmt.Errorf("authority of %s ends at edge %d, but its route has %d", route.Train(), limit, route.Len())
+	}
+	return &MovementAuthority{route: route, limit: limit}, nil
+}
+
 // nextLimit is the last edge of the signal section starting at edge from.
 func nextLimit(world *infra.World, route *interlocking.Route, from int) int {
 	steps := make([]infra.Step, route.End())

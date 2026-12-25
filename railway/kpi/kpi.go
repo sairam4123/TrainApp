@@ -14,6 +14,9 @@
 // beyond them, on the disrupted trains and all the others, is reactionary:
 // what the dispatching made of them.
 //
+// A run started from a saved state is measured from then on, less what each
+// train had lost by then; see start.go.
+//
 // Utilization comes from a Collector watching the run; see utilization.go.
 package kpi
 
@@ -196,14 +199,20 @@ type Options struct {
 	Free map[string]FreeRun
 	// Disruptions are those applied to the run.
 	Disruptions []ops.Disruption
+	// Overrides is what became of the operator's overrides.
+	Overrides []sim.OverrideResult
 }
 
 // minWait is the shortest stand counted as a wait: shorter ones are the
 // sim's event steps.
 const minWait = 0.01
 
-// Compute measures the finished run s, which c watched.
+// Compute measures the finished run s, which c watched. For a run started
+// from a state c must come from Watch.
 func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
+	if s.Start != c.from {
+		panic("kpi: the run was started from a state and its collector was not: use kpi.Watch")
+	}
 	end := s.CurTime()
 	var order []string
 	for _, st := range s.Status() {
@@ -217,9 +226,20 @@ func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
 		return cmp.Compare(a.OverMin, b.OverMin)
 	})
 
+	for _, o := range opts.Overrides {
+		r.Overrides = append(r.Overrides, report.Override{
+			T: o.Override.T, Action: string(o.Override.Action), Decision: o.Override.Decision, Train: o.Override.Train, For: o.Override.For,
+			Station: o.Override.Station, Pf: o.Override.Pf, Until: o.Override.Until, Outcome: string(o.Outcome), Detail: o.Detail, AtMin: o.At,
+		})
+	}
+
 	r.ParetoPct = opts.Config.ParetoPct
 	attr := newAttributor(s, r.Utilization.Stations, opts.Disruptions, end)
-	pieces := map[string][]piece{}
+	pieces, before := map[string][]piece{}, map[string][]piece{}
+	start := newRunStart(s, opts)
+	if start != nil {
+		r.StartMin = ptr(start.at)
+	}
 
 	primary := map[string]float64{}
 	for _, d := range opts.Disruptions {
@@ -236,6 +256,29 @@ func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
 		if hasFree {
 			tk.EntryMin = free.EntryMin
 		}
+		from := start.train(t.Number)
+		if from != nil && from.left {
+			// listed, not counted
+			r.FinishedBefore++
+			tk.LeftBefore, tk.PrimaryMin = true, 0
+			tk.ExitMin = sched[len(sched)-1].ActDeptTime
+			tk.JourneyMin = tk.ExitMin - tk.EntryMin
+			if hasFree {
+				tk.FreeRunMin = ptr(free.JourneyMin)
+			}
+			r.PerTrain = append(r.PerTrain, tk)
+			trains = append(trains, t)
+			continue
+		}
+		if from != nil {
+			if hasFree {
+				tk.StartDelayMin = ptr(from.delay)
+			}
+			if isTimed(t) {
+				tk.StartLateMin = ptr(from.late)
+			}
+			attr.late[t.Number] = from.lateEntry
+		}
 		r.Trains++
 		if tk.Finished {
 			r.Finished++
@@ -244,24 +287,40 @@ func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
 			if hasFree {
 				tk.FreeRunMin = ptr(free.JourneyMin)
 				tk.DelayMin = ptr(tk.JourneyMin - free.JourneyMin)
+				if from != nil {
+					*tk.DelayMin -= from.delay
+				}
 			}
-			if late, ok := lateness(t); ok {
-				tk.LateMin = ptr(late)
+			if k, late, ok := lateness(t); ok {
+				switch {
+				case from == nil:
+					tk.LateMin = ptr(late)
+				case k >= from.arrived:
+					tk.LateMin = ptr(late - from.late)
+				}
 			}
 		} else {
 			r.Unfinished = append(r.Unfinished, t.Number)
 		}
-		ws, points := waits(t, s.FormedFrom(t), s.MinStop(), c.arrivedAt(t.Number), end)
-		ps := attr.pieces(t, ws, points, c.arrivedAt(t.Number))
+		firstArrival := from.firstArrival(t, c)
+		ws, points := waits(t, s.FormedFrom(t), s.MinStop(), firstArrival, end)
+		if from != nil {
+			before[t.Number] = attr.pieces(t, slices.Clone(ws), points, firstArrival)
+			ws, points = from.waitsFrom(ws, points)
+		}
+		ps := from.piecesFrom(attr.pieces(t, ws, points, firstArrival))
+		if from != nil {
+			tk.PrimaryMin = from.primary(t, opts.Disruptions, ps)
+		}
 		pieces[t.Number] = ps
 		tk.Waits = ws
 		var fr *FreeRun
 		if hasFree {
 			fr = &free
 		}
-		tk.Calls = callsOf(t, fr)
+		tk.Calls = callsOf(t, fr, from)
 		if tk.DelayMin != nil {
-			tk.Losses = attr.losses(t, tk.Calls, fr, ps)
+			tk.Losses = attr.losses(t, tk.Calls, fr, ps, from)
 		}
 		trains = append(trains, t)
 		for _, w := range tk.Waits {
@@ -274,14 +333,14 @@ func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
 		r.PerTrain = append(r.PerTrain, tk)
 	}
 
-	attr.splitOccupancy(&r.Utilization, c, pieces, opts.Free)
+	attr.splitOccupancy(&r.Utilization, c, pieces, before, opts.Free)
 	attr.blockSections(&r.Utilization, trains)
 	if opts.Config.UIC406 != nil {
 		capacity(&r.Utilization, opts.Config.UIC406, c, end, opts.Free, s.World(), attr.names)
 	}
 	if opts.Free != nil {
 		r.StationDelays = stationDelays(r.PerTrain, r.Utilization.Stations, opts.Config)
-		r.BlockDelays = blockDelays(s.World(), trains, opts.Free, r.Utilization.Tracks)
+		r.BlockDelays = blockDelays(s.World(), trains, opts.Free, r.Utilization.Tracks, start)
 	}
 	r.Delay = stats(r.PerTrain, func(t Train) *float64 { return t.DelayMin }, opts.Config)
 	r.Lateness = stats(r.PerTrain, func(t Train) *float64 { return t.LateMin }, opts.Config)
@@ -299,13 +358,22 @@ func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
 	for _, d := range s.Decisions() {
 		switch d.Action {
 		case sim.ActionHold:
-			r.Holds++
-			ended := d.Ended
+			since, ended := d.Since, d.Ended
 			if d.Status == sim.StatusActive {
 				ended = end
 			}
-			r.HeldMin += ended - d.Since
+			if start != nil {
+				if ended <= start.at {
+					continue
+				}
+				since = max(since, start.at)
+			}
+			r.Holds++
+			r.HeldMin += ended - since
 		case sim.ActionPlatform:
+			if start != nil && d.Since < start.at {
+				continue
+			}
 			r.PlatformChanges++
 		}
 	}
@@ -315,15 +383,16 @@ func Compute(s *sim.Sim, c *Collector, opts Options) *Report {
 func ptr(v float64) *float64 { return &v }
 
 // lateness is how late the finished train arrived at its last timed point
-// after its entry, early counting as on time. False if it has none.
-func lateness(t *ops.Train) (float64, bool) {
+// after its entry, early counting as on time, and which point that is. False
+// if it has none.
+func lateness(t *ops.Train) (int, float64, bool) {
 	sched := t.Schedule()
 	for k := len(sched) - 1; k >= 1; k-- {
 		if sp := sched[k]; sp.ArrTime >= 0 && sp.ActArrTime >= 0 {
-			return max(sp.ActArrTime-sp.ArrTime, 0), true
+			return k, max(sp.ActArrTime-sp.ArrTime, 0), true
 		}
 	}
-	return 0, false
+	return 0, 0, false
 }
 
 // waits lists the train's waits: to enter the world, at signals, and at

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -253,3 +254,129 @@ func TestReversalsRecorded(t *testing.T) {
 }
 
 func ptr(v float64) *float64 { return &v }
+
+// A run started from a state records its trains where they are from the
+// first message: at any time from then on its replay shows what the
+// original's does.
+func TestRecordingFromAState(t *testing.T) {
+	record := func(s *sim.Sim, hook func(*sim.Sim)) (*vizproto.HelloMsg, []vizproto.Message) {
+		t.Helper()
+		if err := s.Init(); err != nil {
+			t.Fatal(err)
+		}
+		if hook != nil {
+			hook(s)
+		}
+		var buf bytes.Buffer
+		rec, err := record.New(&buf, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Observer = rec
+		if err := rec.Close(s.Run()); err != nil {
+			t.Fatal(err)
+		}
+		hello, msgs, err := vizproto.ReadAll(&buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hello, msgs
+	}
+	// a train that meets another at LPA, and one that reverses short of its
+	// track's end, with and without accelerating
+	single := func(stock *ops.Stock) func(*testing.T, *sim.State) *sim.Sim {
+		return func(t *testing.T, start *sim.State) *sim.Sim {
+			s := &sim.Sim{OutputDir: t.TempDir(), Start: start}
+			s.SetWorld(worlds.BuildTpjKkdiWorld())
+			for i, stops := range [][]string{{"TPJ", "PDKT", "KKDI"}, {"KKDI", "PDKT", "TPJ"}} {
+				tr := &ops.Train{Name: "T", Number: fmt.Sprintf("T%d", i), MaxSpeed: units.KMPH(110), Stock: stock}
+				for j, code := range stops {
+					sp := ops.NewStopPoint(ids.StnCode(code), 5, []string{"1", "3"}[i])
+					if j == 0 {
+						sp.SetEntryTime(1)
+					}
+					tr.AddSchedule(sp)
+				}
+				if err := s.AddTrain(tr); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return s
+		}
+	}
+	junction := func(stock *ops.Stock) func(*testing.T, *sim.State) *sim.Sim {
+		return func(t *testing.T, start *sim.State) *sim.Sim {
+			s := &sim.Sim{OutputDir: t.TempDir(), Start: start}
+			s.SetWorld(worlds.BuildJunctionWorld(2))
+			tr := &ops.Train{Name: "R", Number: "R", MaxSpeed: units.KMPH(100), Stock: stock}
+			tr.AddSchedule(ops.NewStopPoint("EJN", 2, "1").SetEntryTime(1))
+			mid := ops.NewStopPoint("MID", 3, "")
+			mid.Reverse = true
+			tr.AddSchedule(mid)
+			tr.AddSchedule(ops.NewStopPoint("NJN", 2, ""))
+			if err := s.AddTrain(tr); err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}
+	}
+	braking := &ops.Stock{LengthM: ptr(200.0), AccelMS2: ptr(0.3), BrakeMS2: ptr(0.4)}
+	for name, build := range map[string]func(*testing.T, *sim.State) *sim.Sim{
+		"line": single(nil), "line, braking": single(braking),
+		"reversal": junction(&ops.Stock{LengthM: ptr(200.0)}), "reversal, braking": junction(braking),
+	} {
+		t.Run(name, func(t *testing.T) {
+			var states []*sim.State
+			_, whole := record(build(t, nil), func(s *sim.Sim) {
+				for at := 2.0; at < 60; at += 3.7 {
+					s.SaveStateAt(at, func(st *sim.State, err error) {
+						if err == nil {
+							states = append(states, st)
+						}
+					})
+				}
+			})
+			if len(states) < 4 {
+				t.Fatalf("%d states saved", len(states))
+			}
+			running, standing := 0, 0
+			for _, st := range states {
+				hello, rest := record(build(t, st), nil)
+				if hello.T != math.Round(st.T*1e6)/1e6 {
+					t.Errorf("state of %v: recording starts at %v", st.T, hello.T)
+				}
+				a, b := vizproto.NewState(), vizproto.NewState()
+				i, j := 0, 0
+				end := whole[len(whole)-1].Head().T
+				for at := hello.T + 0.0005; at < end; at += 0.05 {
+					for ; i < len(whole) && whole[i].Head().T <= at; i++ {
+						a.Apply(whole[i])
+					}
+					for ; j < len(rest) && rest[j].Head().T <= at; j++ {
+						b.Apply(rest[j])
+					}
+					for n, want := range a.Trains {
+						got := b.Trains[n]
+						if got.Track != want.Track || got.From != want.From || got.To != want.To || got.Phase != want.Phase {
+							t.Fatalf("state of %v, at %v: %s replays as %+v, want %+v", st.T, at, n, got, want)
+						}
+						if want.Track == "" {
+							continue
+						}
+						if f, w := got.Fraction(at), want.Fraction(at); math.Abs(f-w) > 5e-4 {
+							t.Fatalf("state of %v, at %v: %s is at %.4f of %s, want %.4f", st.T, at, n, f, want.Track, w)
+						}
+						if want.Phase == "running" {
+							running++
+						} else {
+							standing++
+						}
+					}
+				}
+			}
+			if running == 0 || standing == 0 {
+				t.Errorf("compared %d running and %d standing trains", running, standing)
+			}
+		})
+	}
+}

@@ -41,7 +41,10 @@ import (
 //   - when no train can finish, one train may move on a single stop, after
 //     which the check looks again.
 // Both are still sound: an order found is made of moves the trains can
-// really make. With precedence off the check is the plain one it always was.
+// really make. With precedence off the check is the plain one it always was,
+// except in a run restarted from a state (Sim.Start) that was reached with
+// this one: the plain check can find that state unsafe, and would then refuse
+// every train (Dispatcher.byMoves).
 
 // participant is a train as the safety check sees it.
 type participant struct {
@@ -154,7 +157,7 @@ func (disp *Dispatcher) participants(requester *TrainController, route *interloc
 				p.holds.Add(e)
 			}
 		}
-		if disp.prec != nil {
+		if disp.byMoves {
 			for _, pos := range p.pos {
 				if pos.Via != nil {
 					p.holds.Add(pos.Via)
@@ -312,7 +315,7 @@ func (ck *safetyCheck) blockedSet(st *checkState, i int) infra.EdgeSet {
 		if l.owner == i || st.finished[l.owner] {
 			continue
 		}
-		if ck.disp.prec != nil && !st.holds[l.owner].Intersects(l.managed) {
+		if ck.disp.byMoves && !st.holds[l.owner].Intersects(l.managed) {
 			continue
 		}
 		b.Or(l.barred)
@@ -411,7 +414,7 @@ func (ck *safetyCheck) solve(st *checkState) bool {
 	if !slices.Contains(st.finished, false) {
 		return true
 	}
-	if ck.disp.prec == nil {
+	if !ck.disp.byMoves {
 		return false
 	}
 	for depth := 1; ck.budget > 0; depth++ {

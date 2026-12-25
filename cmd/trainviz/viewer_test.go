@@ -408,8 +408,8 @@ func TestScheduleIsShown(t *testing.T) {
 			t.Errorf("schedule lacks %q:\n%s", want, s)
 		}
 	}
-	calls := m.rep.calls("0451U", 3)
-	if calls[0].pf != "1" || calls[1].arr < 0 || calls[1].dep < 0 || calls[2].arr >= 0 {
+	calls := m.rep.calls("0451U")
+	if calls[0].Pf != "1" || calls[1].Arr < 0 || calls[1].Dep < 0 || calls[2].Arr >= 0 {
 		t.Errorf("calls at t=60: %+v", calls)
 	}
 
@@ -548,5 +548,40 @@ func TestTrainSubLinesWrap(t *testing.T) {
 		if w := ansi.StringWidth(l); w != 24 {
 			t.Errorf("line %q is %d wide", ansi.Strip(l), w)
 		}
+	}
+}
+
+// A recording of a run started from a state opens, rewinds and seeks from
+// the time it starts at, and takes a class's priority from a train that has
+// not been late yet.
+func TestReplayFromAState(t *testing.T) {
+	at := func(m vizproto.Message, t float64) vizproto.Message {
+		m.Head().T = t
+		return m
+	}
+	hello := &vizproto.HelloMsg{World: vizproto.World{Trains: []vizproto.Train{{Number: "A", Class: "Mail"}, {Number: "B", Class: "Mail"}, {Number: "C", Class: "Goods"}}}}
+	hello.T = 990
+	r := newReplay(hello, []vizproto.Message{
+		at(&vizproto.TrainMsg{Train: "A", Phase: "dwelling", Priority: 45, Track: "x"}, 990),
+		at(&vizproto.TrainMsg{Train: "B", Phase: "outside", Priority: 40}, 990),
+		at(&vizproto.TrainMsg{Train: "C", Phase: "running", Priority: 10, Track: "y"}, 990),
+		at(&vizproto.EventMsg{Event: "WORLD_ENTER", Train: "B"}, 1000),
+		at(&vizproto.TrainMsg{Train: "B", Phase: "running", Priority: 40, Track: "z"}, 1000),
+		at(&vizproto.EndMsg{}, 1100),
+	})
+	if r.t != 990 || r.state.Trains["A"].Track != "x" {
+		t.Errorf("opens at %v with A on %q", r.t, r.state.Trains["A"].Track)
+	}
+	if r.seek(20); r.t != 990 {
+		t.Errorf("seeking before the start gives %v", r.t)
+	}
+	if r.seek(1050); r.state.Trains["B"].Phase != "running" {
+		t.Errorf("at 1050 B is %s", r.state.Trains["B"].Phase)
+	}
+	if r.reset(); r.t != 990 {
+		t.Errorf("rewinds to %v", r.t)
+	}
+	if len(r.classes) != 2 || r.classes[0].priority != 10 || r.classes[1].priority != 40 {
+		t.Errorf("classes %+v", r.classes)
 	}
 }
