@@ -99,10 +99,21 @@ func FromSnapshot(s *infra.Snapshot) *World {
 		out.Switches = append(out.Switches, blk)
 	}
 	slices.SortFunc(out.Switches, func(a, b SwitchBlock) int { return cmp.Compare(a.ID, b.ID) })
+	// inside a halt's block FromWorld draws no signals; a snapshot that does
+	// not build yet shows them all
+	hidden := func(string) bool { return false }
+	if slices.ContainsFunc(s.Stations, func(st infra.SnapshotStation) bool { return st.Halt }) {
+		if w, err := s.Build(); err == nil {
+			hidden = func(id string) bool {
+				sig, ok := w.GetSignal(id)
+				return ok && insideBlock(w, sig)
+			}
+		}
+	}
 	for _, sig := range s.Signals {
 		_, okA := known[sig.At]
 		_, okF := known[sig.Facing]
-		if okA && okF {
+		if okA && okF && !hidden(sig.ID) {
 			out.Signals = append(out.Signals, Signal{ID: sig.ID, At: sig.At, Facing: sig.Facing})
 		}
 	}

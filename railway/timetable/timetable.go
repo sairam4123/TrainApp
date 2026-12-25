@@ -179,7 +179,8 @@ type Point struct {
 // Via is a track a train ran over between two points, by id: its front
 // entered it at In and its rear left it at Out. In a rounded timetable they
 // are moved on with the train's departure from the point before. Blocks are
-// the switch blocks the track is in, which Round keeps the order of trains
+// the switch blocks the track is in, and the absolute block through a halt
+// (infra.Block), which Round keeps the order of trains
 // on too; a timetable saved without them keeps it on tracks only.
 type Via struct {
 	Track  string   `json:"track"`
@@ -292,12 +293,16 @@ func FromRun(s *sim.Sim, cfg Config) Timetable {
 	return tt
 }
 
-// switchBlocks are the switch blocks each track of the world is in, by id.
+// switchBlocks are the switch blocks each track of the world is in, by id,
+// and the absolute block through a halt it is in, by name.
 func switchBlocks(w *infra.World) map[string][]string {
 	out := map[string][]string{}
 	for _, trk := range w.TrackGraph.ListTracks() {
 		for _, sb := range w.SwitchBlocksOn(trk) {
 			out[trk.Id.String()] = append(out[trk.Id.String()], sb.Id)
+		}
+		if b := w.BlockOf(trk); b != nil {
+			out[trk.Id.String()] = append(out[trk.Id.String()], b.Name)
 		}
 	}
 	return out

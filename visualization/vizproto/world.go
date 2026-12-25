@@ -113,6 +113,17 @@ type SchedulePoint struct {
 	Reverse bool `json:"reverse,omitempty"`
 }
 
+// insideBlock reports whether the signal is between two tracks of one
+// absolute block through a halt, where the real line has none.
+func insideBlock(w *infra.World, sig *infra.Signal) bool {
+	approach, err := w.TrackGraph.TrackBetween(sig.AtPoint, sig.FacingPoint)
+	if err != nil {
+		return false
+	}
+	b := w.BlockOf(approach.Track)
+	return b != nil && slices.ContainsFunc(sig.Protects(w), b.Has)
+}
+
 // FromWorld describes a finalized world. Trains are left for the caller.
 func FromWorld(w *infra.World) *World {
 	out := &World{}
@@ -160,6 +171,9 @@ func FromWorld(w *infra.World) *World {
 		out.Switches = append(out.Switches, blk)
 	}
 	for _, sig := range w.ListSignals() {
+		if insideBlock(w, sig) {
+			continue // it only says which way the line is run
+		}
 		out.Signals = append(out.Signals, Signal{ID: sig.Id, At: sig.AtPoint.Id.String(), Facing: sig.FacingPoint.Id.String()})
 	}
 	for _, stn := range w.ListStations() {

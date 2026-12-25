@@ -96,6 +96,7 @@ type SnapshotSignal struct {
 type SnapshotStation struct {
 	Code      string             `json:"code"`
 	Name      string             `json:"name"`
+	Halt      bool               `json:"halt,omitempty"` // see Station.Halt
 	Platforms []SnapshotPlatform `json:"platforms"`
 }
 
@@ -159,7 +160,7 @@ func (w *World) Snapshot() (*Snapshot, error) {
 		s.Signals = append(s.Signals, SnapshotSignal{ID: sig.Id, At: sig.AtPoint.Id.String(), Facing: sig.FacingPoint.Id.String()})
 	}
 	for _, stn := range w.ListStations() {
-		st := SnapshotStation{Code: string(stn.Code), Name: stn.Name, Platforms: []SnapshotPlatform{}}
+		st := SnapshotStation{Code: string(stn.Code), Name: stn.Name, Halt: stn.Halt, Platforms: []SnapshotPlatform{}}
 		for _, pf := range stn.Platforms() {
 			st.Platforms = append(st.Platforms, SnapshotPlatform{No: pf.PfNo, Track: pf.Track.Id.String(), LengthM: float64(pf.Length)})
 		}
@@ -327,6 +328,7 @@ func (s *Snapshot) Build() (*World, error) {
 			continue
 		}
 		stn := w.NewStation(ids.StnCode(st.Code), st.Name)
+		stn.Halt = st.Halt
 		for _, pf := range st.Platforms {
 			what := fmt.Sprintf("%s platform %s", what, pf.No)
 			e := edge(what, pf.Track)

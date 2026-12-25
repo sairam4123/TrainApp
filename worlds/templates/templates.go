@@ -544,9 +544,13 @@ func CrossingStation(world *infra.World, code ids.StnCode, name string, pfLength
 }
 
 // Halt is a stopping place on a single line with one platform of pfLength,
-// at lineKmph, and no points.
+// at lineKmph, and no points. It is not a block station (infra.Station.Halt).
 func Halt(world *infra.World, code ids.StnCode, name string, pfLength units.Meters, lineKmph float64) (west, east *infra.TrackPoint, err error) {
-	return Station(world, code, name, "", 0, Track{PfNo: "1", Length: pfLength, Straight: true, Kmph: lineKmph})
+	west, east, err = Station(world, code, name, "", 0, Track{PfNo: "1", Length: pfLength, Straight: true, Kmph: lineKmph})
+	if stn, ok := world.GetStation(code); ok && err == nil {
+		stn.Halt = true
+	}
+	return west, east, err
 }
 
 // Ways a one-way line runs (OneWayLine).

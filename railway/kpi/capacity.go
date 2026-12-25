@@ -270,7 +270,14 @@ type spans struct {
 	by     map[string][]blockTime
 }
 
-func blockingOf(occs []occupation, end, setup float64) spans {
+// A track in an absolute block through a halt is blocked for as long as the
+// train holds the block: from the first of its tracks to the last.
+func blockingOf(w *infra.World, occs []occupation, end, setup float64) spans {
+	type stay struct {
+		block *infra.Block
+		first int // index of its first blocking time
+	}
+	in := map[string]stay{} // the block each train was last in
 	s := spans{by: map[string][]blockTime{}}
 	for _, o := range occs {
 		enter, _, leave := o.span(end)
@@ -282,6 +289,20 @@ func blockingOf(occs []occupation, end, setup float64) spans {
 			s.trains = append(s.trains, o.train)
 		}
 		s.by[o.train] = append(s.by[o.train], blockTime{o.track.String(), from, leave})
+		b := w.BlockOf(o.track)
+		if b == nil || in[o.train].block != b {
+			in[o.train] = stay{b, len(s.by[o.train]) - 1}
+		}
+		if b == nil {
+			continue
+		}
+		held := s.by[o.train][in[o.train].first:]
+		for _, h := range held {
+			from, leave = min(from, h.from), max(leave, h.to)
+		}
+		for i := range held {
+			held[i].from, held[i].to = from, leave
+		}
 	}
 	return s
 }
@@ -471,7 +492,7 @@ func capacity(u *Utilization, cfg *UIC406, c *Collector, end float64, free map[s
 		}
 	}
 
-	run := blockingOf(c.occs, end, -1)
+	run := blockingOf(w, c.occs, end, -1)
 	var plan *spans
 	alone := spans{by: map[string][]blockTime{}} // the whole of each solo run
 	if free != nil {
@@ -489,12 +510,12 @@ func capacity(u *Utilization, cfg *UIC406, c *Collector, end float64, free map[s
 			if !ok {
 				continue
 			}
-			solo := blockingOf(fr.occs, fr.end, cfg.MaxSetupMin)
+			solo := blockingOf(w, fr.occs, fr.end, cfg.MaxSetupMin)
 			alone.trains = append(alone.trains, solo.trains...)
 			maps.Copy(alone.by, solo.by)
 			if c.from != nil {
 				// planned from the start of the run on, as it ran
-				solo = blockingOf(occsFrom(fr.occs, fr.end, c.from.T), fr.end, cfg.MaxSetupMin)
+				solo = blockingOf(w, occsFrom(fr.occs, fr.end, c.from.T), fr.end, cfg.MaxSetupMin)
 			}
 			for _, st := range solo.trains {
 				p.trains = append(p.trains, st)

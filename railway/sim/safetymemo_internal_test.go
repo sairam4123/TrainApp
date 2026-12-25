@@ -15,6 +15,12 @@ import (
 // newSl6 sets up sl-6 on the single line, with precedence on or off.
 func newSl6(t *testing.T, precedence bool) *Sim {
 	t.Helper()
+	return newSl(t, "sl-6", precedence)
+}
+
+// newSl is a run of a single-line schedule on the real line.
+func newSl(t *testing.T, schedule string, precedence bool) *Sim {
+	t.Helper()
 	cfg, err := LoadPriorityConfig("../../profiles/ir.json")
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +28,7 @@ func newSl6(t *testing.T, precedence bool) *Sim {
 	if !precedence {
 		cfg.Precedence = nil
 	}
-	trains, err := ops.LoadTrains("../../scenarios/schedules/sl-6.json")
+	trains, err := ops.LoadTrains("../../scenarios/schedules/" + schedule + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +139,8 @@ func TestBlockedSetMatchesAskingEachTrain(t *testing.T) {
 
 // holdsCheck compares, after every event, each participant's edge set with
 // the tracks it was judged to hold before: where it stands and its footprint
-// with precedence on, what the interlocking gives it without.
+// with precedence on, what the interlocking gives it without, and the rest of
+// any absolute block it has a track of.
 type holdsCheck struct {
 	t        *testing.T
 	s        *Sim
@@ -159,6 +166,13 @@ func (c *holdsCheck) AfterEvent(des.Event[ops.RailwayEvent]) {
 		} else {
 			for _, trk := range disp.ilk.Holdings(p.train.ID()) {
 				want[trk.Id] = true
+			}
+		}
+		for _, trk := range g.ListTracks() {
+			if b := disp.world.BlockOf(trk); want[trk.Id] && b != nil {
+				for _, o := range b.Tracks {
+					want[o.Id] = true
+				}
 			}
 		}
 		got := map[ids.TrackID]bool{}
@@ -191,12 +205,12 @@ func TestParticipantHoldsAreTheTracksHeld(t *testing.T) {
 	}
 }
 
-// TestRememberedAnswersMatch runs sl-6 with both memos checking every answer
+// TestRememberedAnswersMatch runs sl-12 (sl-6 never repeats a check) with both memos checking every answer
 // they already had against working it out again; they panic on a
 // difference.
 func TestRememberedAnswersMatch(t *testing.T) {
 	for _, prec := range []bool{true, false} {
-		s := newSl6(t, prec)
+		s := newSl(t, "sl-12", prec)
 		disp := s.dispatcher
 		disp.checkMemoCheck = true
 		disp.visits.Check = true
@@ -206,7 +220,7 @@ func TestRememberedAnswersMatch(t *testing.T) {
 		t.Logf("precedence %v: %d checks, %d answered again; VisitEnds %d asked, %d answered again",
 			prec, len(disp.checks)+disp.checkHits, disp.checkHits, disp.visits.Hits+disp.visits.Misses, disp.visits.Hits)
 		if prec && (disp.checkHits == 0 || disp.visits.Hits == 0) {
-			t.Fatal("with precedence on, sl-6 should repeat checks and VisitEnds questions")
+			t.Fatal("with precedence on, sl-12 should repeat checks and VisitEnds questions")
 		}
 	}
 }

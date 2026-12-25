@@ -12,6 +12,9 @@ import (
 type Station struct {
 	Code ids.StnCode
 	Name string
+	// Halt marks a stopping place that is not a block station: on single
+	// line, the line either side of it is one absolute block (see Block).
+	Halt bool
 
 	pfNoMapCache map[string]ids.TrackID
 	platforms    map[ids.TrackID]*Platform

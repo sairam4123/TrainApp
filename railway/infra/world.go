@@ -37,6 +37,8 @@ type World struct {
 
 	signalsOnTrack map[ids.TrackID][]*Signal // signals on each track; built by Finalize
 	platformOf     map[ids.TrackID]*Station  // station of each platform track; built by Finalize
+	blocks         []*Block                  // absolute blocks through halts; built by Finalize
+	blockOf        map[ids.TrackID]*Block    // the one each track is in, if any
 
 	TrackGraph *TrackGraph
 	data       WorldData
@@ -95,6 +97,7 @@ func (w *World) Finalize() error {
 		return err
 	}
 	w.buildStationTracks()
+	w.buildBlocks()
 	w.finalized = true
 	return nil
 }

@@ -225,15 +225,17 @@ func (p *precedence) blockedUntil(id ids.TrainID) float64 {
 		if !ok {
 			continue
 		}
-		res, occ := s.ilk.TrackHolder(track)
-		holder := occ
-		if holder.IsZero() {
-			holder = res
-		}
+		holder := s.ilk.HeldBy(track)
 		if holder.IsZero() || holder == id || p.building[holder] {
 			continue // free already, or the holder's own end depends on this train
 		}
 		hp := p.project(s.trainCtrllers[holder].train)
+		if s.world.BlockOf(track) != nil {
+			if clear, ok := p.clearOf(hp, track); ok {
+				until = max(until, clear+float64(p.cfg.HeadwayMin))
+			}
+			continue
+		}
 		for _, sl := range hp.slots {
 			if sl.track() == track {
 				until = max(until, sl.exit+float64(p.cfg.HeadwayMin))
@@ -459,7 +461,44 @@ func (p *precedence) buildProjection(t *ops.Train, notBefore, horizon float64) *
 		head, tail = &h, body[:len(body)-1]
 	}
 	pr.setClears(head, tail)
+	p.clearBlocks(pr)
 	return pr
+}
+
+// clearBlocks moves the clear of each slot in an absolute block to when the
+// train is clear of the whole block, which it holds until then.
+func (p *precedence) clearBlocks(pr *projection) {
+	var run *infra.Block
+	clear := 0.0
+	for _, list := range [2][]slot{pr.slots, pr.tail} { // backwards along the way
+		for i := len(list) - 1; i >= 0; i-- {
+			b := p.sim.world.BlockOf(list[i].track())
+			if b == nil {
+				run = nil
+				continue
+			}
+			if b != run {
+				run, clear = b, 0
+			}
+			clear = max(clear, list[i].clear)
+			list[i].clear = clear
+		}
+	}
+}
+
+// clearOf is when pr's train is due to be off the track, or off the absolute
+// block the track is in. It reports false if it is not projected to be on it.
+func (p *precedence) clearOf(pr *projection, track *infra.TrackSegment) (float64, bool) {
+	b := p.sim.world.BlockOf(track)
+	if b == nil {
+		return pr.clearOf(track)
+	}
+	for _, trk := range b.Tracks {
+		if clear, ok := pr.clearOf(trk); ok {
+			return clear, true
+		}
+	}
+	return 0, false
 }
 
 // tailOf is the last of steps that a train of the given length can be on:

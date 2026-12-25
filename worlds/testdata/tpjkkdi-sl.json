@@ -2460,6 +2460,7 @@
     {
       "code": "KTYR",
       "name": "Kottaiyur",
+      "halt": true,
       "platforms": [
         {
           "no": "1",
@@ -2471,6 +2472,7 @@
     {
       "code": "NMN",
       "name": "Namanasamudram",
+      "halt": true,
       "platforms": [
         {
           "no": "1",

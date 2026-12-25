@@ -349,6 +349,55 @@ func TestSingleLineTimetableHolds(t *testing.T) {
 	}
 }
 
+// A rounded timetable never has two trains in the block through a halt at
+// once, on the line or at the halt.
+func TestRoundKeepsOneTrainInABlock(t *testing.T) {
+	prio := irProfile(t)
+	cfg, err := timetable.LoadConfig(prio.Timetable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world := worlds.BuildTpjKkdiSingleLineWorld()
+	tt := timetable.Round(timetable.FromRun(run(t, world, prio, singleLineTrains()...), cfg), cfg)
+	type stay struct {
+		train   string
+		in, out float64
+	}
+	stays := map[string][]stay{}
+	for _, tr := range tt.Trains {
+		held := map[string]stay{}
+		for _, p := range tr.Points {
+			for _, v := range p.Via {
+				for _, b := range v.Blocks {
+					if !strings.Contains(b, "..") {
+						continue // a switch block
+					}
+					s, ok := held[b]
+					if !ok {
+						s = stay{tr.Number, v.In, v.Out}
+					}
+					held[b] = stay{tr.Number, min(s.in, v.In), max(s.out, v.Out)}
+				}
+			}
+		}
+		for b, s := range held {
+			stays[b] = append(stays[b], s)
+		}
+	}
+	if len(stays) != 2 {
+		t.Fatalf("%d blocks run over, want 2", len(stays))
+	}
+	for b, ss := range stays {
+		for i, x := range ss {
+			for _, y := range ss[i+1:] {
+				if x.in < y.out && y.in < x.out {
+					t.Errorf("%s: %+v and %+v overlap", b, x, y)
+				}
+			}
+		}
+	}
+}
+
 func TestFromRunRecordsALineWait(t *testing.T) {
 	// precedence holds U1 at the signal on slVelPdkt0 until U2 has cleared
 	// PDKT platform 2: the hold is on the way to PDKT, where it stops
@@ -357,7 +406,16 @@ func TestFromRunRecordsALineWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := run(t, worlds.BuildTpjKkdiSingleLineWorld(), prio, singleLineTrains()...)
+	// this meeting needs trains to follow each other past the halts, so the
+	// halts are block stations here
+	world := worlds.BuildTpjKkdiSingleLineWorld()
+	for _, stn := range world.ListStations() {
+		stn.Halt = false
+	}
+	if err := world.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	s := run(t, world, prio, singleLineTrains()...)
 	tt := timetable.FromRun(s, cfg)
 	p := pointAt(t, tt, "U1", "PDKT")
 	if len(p.LineWaits) != 1 {
@@ -767,6 +825,9 @@ func TestFromRunGivesViasTheirSwitchBlocks(t *testing.T) {
 			var want []string
 			for _, sb := range world.SwitchBlocksOn(tracks[v.Track]) {
 				want = append(want, sb.Id)
+			}
+			if b := world.BlockOf(tracks[v.Track]); b != nil {
+				want = append(want, b.Name)
 			}
 			if !slices.Equal(v.Blocks, want) {
 				t.Errorf("via %s blocks %v, want %v", v.Track, v.Blocks, want)

@@ -31,7 +31,7 @@ import (
 // StateVersion is the state format Sim writes and reads. Raise it with any
 // change that has the sim keep something else from one event to the next: a
 // state without it would restart differently.
-const StateVersion = 2
+const StateVersion = 3
 
 // State is a run at time T.
 type State struct {

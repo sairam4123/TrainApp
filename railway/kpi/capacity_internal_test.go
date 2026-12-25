@@ -158,7 +158,7 @@ func TestCollectorRecordsTheReservationLead(t *testing.T) {
 		t.Errorf("longest reservation lead %g min, want the block reserved ahead of the train", lead)
 	}
 	// capped as planned, no blocking time starts before the front enters
-	for _, bts := range blockingOf(c.occs, s.CurTime(), 0).by {
+	for _, bts := range blockingOf(s.World(), c.occs, s.CurTime(), 0).by {
 		for _, bt := range bts {
 			for _, o := range c.occs {
 				if o.track.String() == bt.track && bt.from < o.enter-1e-9 {
@@ -210,7 +210,7 @@ func TestCollectorReservationNeverEnteredAddsNothing(t *testing.T) {
 	if len(c.occs) != 0 || len(c.reserved) != 0 {
 		t.Errorf("%d occupations, %d reservations after release, want none", len(c.occs), len(c.reserved))
 	}
-	if got := blockingOf(c.occs, 10, -1); len(got.trains) != 0 {
+	if got := blockingOf(world, c.occs, 10, -1); len(got.trains) != 0 {
 		t.Errorf("blocking times %+v, want none", got.by)
 	}
 }

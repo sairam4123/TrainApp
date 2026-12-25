@@ -420,6 +420,13 @@ func (p *precedence) evaluate(req *RouteRequest) verdict {
 		p.syncHolds(t, nil)
 		return verdict{}
 	}
+	if p.sim.dispatcher.withinBlock(req) {
+		for _, x := range p.openHolds(id, p.placeOf(t)) {
+			p.refuse(x, "a train is not held at a halt inside its block")
+		}
+		p.syncHolds(t, nil)
+		return verdict{}
+	}
 	order, booked, fits := p.order(req, k)
 	at := p.placeOf(t)
 
@@ -990,7 +997,7 @@ func callAt(tc *TrainController, stn *infra.Station) *ops.SchedulePoint {
 
 // blockedBy is the steps the train's tracks bar others from: onto a track it
 // holds, or onto a track of a switch block it has locked, other than the one
-// the block is set for.
+// the block is set for, or onto any track of an absolute block it holds.
 func (p *precedence) blockedBy(id ids.TrainID) infra.EdgeSet {
 	s := p.sim
 	g := s.world.TrackGraph
@@ -1009,6 +1016,7 @@ func (p *precedence) blockedBy(id ids.TrainID) infra.EdgeSet {
 			}
 		}
 	}
+	s.world.WidenToBlocks(out)
 	return out
 }
 

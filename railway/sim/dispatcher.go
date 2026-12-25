@@ -280,6 +280,27 @@ func (b *blockerSet) add(tracks ...*infra.TrackSegment) {
 	}
 }
 
+// withinBlock reports whether the request is for more of an absolute block
+// the train is in: nobody else can be given it, and there is no signal at a
+// halt to hold the train at, so it is always granted. What it does to others
+// was weighed when the train was let into the block.
+func (disp *Dispatcher) withinBlock(req *RouteRequest) bool {
+	if req.Entry {
+		return false
+	}
+	at, via := req.Train.FacingToward, req.Train.CurrentEdge()
+	if req.From != nil {
+		at, via = req.From.At, req.From.Via
+	}
+	if at == nil || via == nil {
+		return false
+	}
+	b := disp.world.BlockOf(via.Track)
+	return b != nil && slices.ContainsFunc(disp.world.TrackGraph.EdgesAt(at), func(e *infra.GraphEdge) bool {
+		return e != via && b.Has(e.Track)
+	})
+}
+
 // attempt reserves the section and keeps it only if the result is safe.
 func (disp *Dispatcher) attempt(section *infra.Path, req *RouteRequest, blockers *blockerSet) (*interlocking.Route, error) {
 	train := req.Train
@@ -290,6 +311,9 @@ func (disp *Dispatcher) attempt(section *infra.Path, req *RouteRequest, blockers
 			blockers.add(conflict.Blockers()...)
 		}
 		return nil, err
+	}
+	if disp.withinBlock(req) {
+		return route, nil
 	}
 	ok, holders := disp.safe(disp.sim.trainCtrllers[train.ID()], route, disp.prec.constraints(ids.TrainID{}))
 	if !ok {

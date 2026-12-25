@@ -144,6 +144,9 @@ func (r *Recorder) diff(ev *des.Event[ops.RailwayEvent]) {
 	ilk := r.sim.Interlocking()
 	for _, trk := range r.tracks {
 		res, occ := ilk.TrackHolder(trk)
+		if res.IsZero() {
+			res = ilk.HeldBy(trk) // the rest of an absolute block a train holds
+		}
 		msg := vizproto.TrackMsg{Track: trk.Id.String(), ReservedBy: res.Number, OccupiedBy: occ.Number}
 		if prev := r.held[msg.Track]; prev.ReservedBy != msg.ReservedBy || prev.OccupiedBy != msg.OccupiedBy {
 			r.held[msg.Track] = msg

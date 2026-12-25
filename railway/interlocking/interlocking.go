@@ -23,13 +23,19 @@ type ConflictError struct {
 	Train  ids.TrainID        // the train that asked
 	HeldBy ids.TrainID        // the train holding the resource
 	Switch *infra.SwitchBlock // the locked switch, if that was the conflict; nil if it was the track
+	Block  *infra.Block       // the absolute block the track is in, if the conflict was the track; nil if none
 	Reason string
 }
 
 // Blockers returns the tracks whose release could clear the conflict: the
 // track itself, or for a locked switch every track the switch manages (it is
-// unlocked when its holder leaves whichever of them it is using).
+// unlocked when its holder leaves whichever of them it is using), or for a
+// track in an absolute block every track of the block (it is free when its
+// holder leaves the last of them).
 func (e *ConflictError) Blockers() []*infra.TrackSegment {
+	if e.Block != nil {
+		return e.Block.Tracks
+	}
 	if e.Switch == nil {
 		return []*infra.TrackSegment{e.Edge.Track}
 	}
@@ -103,7 +109,7 @@ func (ilk *Interlocking) Reserve(path *infra.Path, train ids.TrainID) (*Route, e
 	}
 
 	for _, s := range steps {
-		if err := ilk.tracks.reserve(s.Edge, train); err != nil {
+		if err := ilk.claimTrack(s.Edge, train); err != nil {
 			undo()
 			return nil, err
 		}
@@ -116,6 +122,34 @@ func (ilk *Interlocking) Reserve(path *infra.Path, train ids.TrainID) (*Route, e
 	}
 
 	return &Route{train: train, path: path, steps: steps, end: len(steps)}, nil
+}
+
+// claimTrack reserves the track for the train, unless another train holds it
+// or any other track of the absolute block it is in.
+func (ilk *Interlocking) claimTrack(edge *infra.GraphEdge, train ids.TrainID) error {
+	b := ilk.world.BlockOf(edge.Track)
+	if b != nil {
+		if h := ilk.HeldBy(edge.Track); !h.IsZero() && h != train {
+			return &ConflictError{Edge: edge, Train: train, HeldBy: h, Block: b, Reason: "block held"}
+		}
+	}
+	return ilk.tracks.reserve(edge, train)
+}
+
+// HeldBy is the train that holds the track, zero for none: the one that has
+// reserved or occupied it, or any other track of the absolute block it is in.
+func (ilk *Interlocking) HeldBy(track *infra.TrackSegment) ids.TrainID {
+	if r, _ := ilk.tracks.holder(track); !r.IsZero() {
+		return r
+	}
+	if b := ilk.world.BlockOf(track); b != nil {
+		for _, t := range b.Tracks {
+			if r, _ := ilk.tracks.holder(t); !r.IsZero() {
+				return r
+			}
+		}
+	}
+	return ids.TrainID{}
 }
 
 // ReserveFirst tries the paths in order and reserves the first that succeeds.
@@ -216,7 +250,7 @@ func (ilk *Interlocking) Restore(path *infra.Path, train ids.TrainID, left, ente
 	}
 	for i := left; i < end; i++ {
 		edge := steps[i].Edge
-		if err := ilk.tracks.reserve(edge, train); err != nil {
+		if err := ilk.claimTrack(edge, train); err != nil {
 			return nil, err
 		}
 		if err := ilk.switches.claim(edge, train); err != nil {

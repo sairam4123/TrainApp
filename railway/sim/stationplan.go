@@ -648,16 +648,12 @@ func (p *precedence) lineTaken(t *ops.Train, pr *projection, v visit) float64 {
 		if _, ok := s.world.StationOfPlatform(k.track()); ok {
 			break // the next station: the line is behind it
 		}
-		res, occ := s.ilk.TrackHolder(k.track())
-		holder := occ
-		if holder.IsZero() {
-			holder = res
-		}
+		holder := s.ilk.HeldBy(k.track())
 		if holder.IsZero() || holder == t.ID() {
 			continue
 		}
 		free := math.Inf(1)
-		if clear, ok := p.project(s.trainCtrllers[holder].train).clearOf(k.track()); ok {
+		if clear, ok := p.clearOf(p.project(s.trainCtrllers[holder].train), k.track()); ok {
 			free = clear + hw
 		}
 		if math.IsInf(free, 1) {

@@ -429,6 +429,25 @@ func TestRestartWithPrecedence(t *testing.T) {
 		t.Parallel()
 		stateRun{world: singleLine, trains: func() []*ops.Train { return braking(lineTraffic()) }, cfg: irProfile(t, true)}.check(t, 0.7)
 	})
+	t.Run("in a block through a halt", func(t *testing.T) {
+		t.Parallel()
+		w := worlds.BuildTpjKkdiSingleLineWorld()
+		nmn, _ := w.GetStation("NMN")
+		block := w.BlockOf(nmn.FindStnPlatform("1"))
+		trains := func() []*ops.Train {
+			trains, err := ops.LoadTrains("../../scenarios/schedules/sl-6.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return trains
+		}
+		states := stateRun{world: worlds.BuildTpjKkdiSingleLineWorld, trains: trains, cfg: irProfile(t, true)}.check(t, 6)
+		if !anyTrain(states, func(st sim.StateTrain) bool {
+			return slices.ContainsFunc(block.Tracks, func(trk *infra.TrackSegment) bool { return strings.Contains(fmt.Sprintf("%+v", st), trk.Id.String()) })
+		}) {
+			t.Error("no state was saved with a train in the block")
+		}
+	})
 	t.Run("trailing", func(t *testing.T) {
 		t.Parallel()
 		states := stateRun{world: worlds.BuildTpjKkdiDoubleLineWorld, trains: func() []*ops.Train { return dlPair(t) },

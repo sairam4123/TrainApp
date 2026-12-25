@@ -60,7 +60,7 @@ func (p *precedence) follow(h *projection, ahead []trailed) *projection {
 	s := p.sim
 	hw := float64(p.cfg.HeadwayMin)
 	now := s.CurTime()
-	out := &projection{train: h.train, slots: slices.Clone(h.slots), visits: slices.Clone(h.visits), stand: h.stand, tail: h.tail}
+	out := &projection{train: h.train, slots: slices.Clone(h.slots), visits: slices.Clone(h.visits), stand: h.stand, tail: slices.Clone(h.tail)}
 	visitOfSlot := map[int]int{}
 	for i, v := range h.visits {
 		visitOfSlot[v.slot] = i
@@ -97,6 +97,7 @@ func (p *precedence) follow(h *projection, ahead []trailed) *projection {
 		sl.exit = hs.exit + d
 		sl.clear = hs.clear + d
 	}
+	p.clearBlocks(out)
 	return out
 }
 

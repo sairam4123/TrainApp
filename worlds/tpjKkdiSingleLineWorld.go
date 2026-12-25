@@ -42,14 +42,14 @@ const (
 //	KTYR 83.06  Kottaiyur             halt
 //	KKDI 89.41  Karaikkudi Jn         PF1-5 and a through loop (T6); the world's east edge
 //
-// Each stretch between stations is one block section, signalled both ways
-// (absolute block), as long as the distance between the stations less 1 km
+// Each stretch between block stations is one block section, worked both ways
+// (absolute block). A halt is not a block station, so PDKT-TYM and CTND-KKDI
+// are one block each, through the halt. The line between two stations is as long as the distance between the stations less 1 km
 // for their own tracks. The other lines at the two junctions are left out:
 // trains enter and leave the world on TPJ's and KKDI's platforms.
 //
 // TPJ's bay platform 1A, KKDI's siding (it opens away from this line) and the
-// yards are left out. A halt's platform ends act as signals in the sim, so
-// unlike on the real line a halt splits its block section.
+// yards are left out.
 func BuildTpjKkdiSingleLineWorld() *infra.World {
 	world := &infra.World{}
 	world.Init(infra.WorldData{

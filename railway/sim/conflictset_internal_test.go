@@ -48,7 +48,7 @@ func TestTracksConflictMatchesSharedBlocks(t *testing.T) {
 // for each step, about the train's tracks and the switches on the step's.
 func blockedByBefore(s *Sim, id ids.TrainID, st infra.Step) bool {
 	for _, trk := range s.ilk.Holdings(id) {
-		if trk.Id == st.Edge.Track.Id {
+		if b := s.world.BlockOf(trk); trk.Id == st.Edge.Track.Id || (b != nil && b.Has(st.Edge.Track)) {
 			return true
 		}
 	}

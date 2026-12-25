@@ -171,6 +171,7 @@ func (disp *Dispatcher) participants(requester *TrainController, route *interloc
 				hold(trk)
 			}
 		}
+		disp.world.WidenToBlocks(p.holds)
 		for _, sp := range t.Schedule()[p.next:] {
 			p.remaining = append(p.remaining, visitOf(t, sp))
 		}
@@ -335,7 +336,8 @@ func (st *checkState) moveTo(i, n int, end infra.Position, holds infra.EdgeSet) 
 // standingHolds is what train t holds standing at end once the check has
 // moved it there: the track it ends on and, if it is longer than that track,
 // every track its tail could be on behind it. The check does not know which
-// way it came in, so it takes them all, which is only ever more cautious.
+// way it came in, so it takes them all, which is only ever more cautious. A
+// track in an absolute block brings the whole block with it.
 func (ck *safetyCheck) standingHolds(t *ops.Train, end infra.Position) infra.EdgeSet {
 	g := ck.disp.world.TrackGraph
 	holds := g.NewEdgeSet()
@@ -343,6 +345,7 @@ func (ck *safetyCheck) standingHolds(t *ops.Train, end infra.Position) infra.Edg
 	if need := float64(t.Length - end.Via.Track.Length); need > 0 {
 		behind(g, end.Via.Other(end.At), end.Via, need, holds)
 	}
+	ck.disp.world.WidenToBlocks(holds)
 	return holds
 }
 

@@ -14,7 +14,6 @@
 30. Precedence projections assume free running once off; account for trains ahead.
 32. Timetable generation is order-dependent (priority, then first come). Search other orders / crossing loops.
 33. Time-distance graph needs a single line; draw branched worlds per route (WJN-EJN, WJN-NJN).
-34. Halts aren't block stations: NMN/KTYR shouldn't split the PDKT–TYM block. Today every platform end is a signal.
 35. Projections flicker: `blockedUntil` takes the latest blocked track though retry is on the first; a projection built during another's build is cached in its weaker form.
 36. Stand/reception prediction cost: path enumeration and `canReach` cached (sl-6 4.1 → 0.9 s). Open: cache the predictions across grants (option A).
 
@@ -41,3 +40,4 @@
 27. Same-instant hops; MinDeltaTime is 0.001 min.
 28. Through-track refuge, `through_track_max_stay_min` (docs/trainapp/through_refuge).
 31. Trains from JSON (`-schedule`, ops.LoadTrains); generated timetables re-run.
+34. Halts aren't block stations: PDKT–TYM and CTND–KKDI are one absolute block each on the real single line (docs/trainapp/absolute_block). The double line's halts are left as they were.
