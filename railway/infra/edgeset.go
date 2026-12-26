@@ -76,6 +76,10 @@ func (p Position) AppendKey(b []byte) []byte {
 		b = append(b, 'e')
 		return binary.AppendUvarint(b, uint64(state(p.At, p.Via)))
 	}
+	if p.Onto != nil {
+		b = append(b, 'o')
+		return binary.AppendUvarint(b, uint64(state(p.At, p.Onto)))
+	}
 	b = append(b, 'p')
 	for _, f := range []string{string(p.At.Id.StnCode), p.At.Id.Type, p.At.Id.Seq, p.At.Id.Other} {
 		b = appendString(b, f)

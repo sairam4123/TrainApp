@@ -265,6 +265,9 @@ func (p *precedence) buildProjection(t *ops.Train, notBefore, horizon float64) *
 	var off units.Meters
 	var v units.MetersPerMin
 	var trail []infra.Step
+	// started is the tracks a train still to start standing, longer than its
+	// platform track, will stand on
+	var started []infra.Step
 
 	// arrive adds the slot for a platform track of stop k entered at enter
 	// and run in run minutes, and the visit. It returns when the train
@@ -351,9 +354,9 @@ func (p *precedence) buildProjection(t *ops.Train, notBefore, horizon float64) *
 		var step infra.Step
 		committed := false
 		if r := s.dispatcher.frontier[t.ID()]; r != nil {
-			step, committed = r.Step(0), true
+			step, committed = r.Step(r.End()-1), true
 		} else {
-			cands := p.entryCandidates(first)
+			cands := p.entryCandidates(t)
 			if len(cands) == 0 {
 				return pr
 			}
@@ -366,6 +369,16 @@ func (p *precedence) buildProjection(t *ops.Train, notBefore, horizon float64) *
 		start := max(sched[0].ArrTime, now)
 		if !committed {
 			start = max(start, notBefore)
+		}
+		if s.startsStanding(t) {
+			// it is there at once, and stands its dwell
+			at, next = arrive(step, 0, 0, start, nil, committed), 1
+			pos = endOf(step)
+			if w, ok := s.entryOn(t, pr.visits[0].pf); ok && len(w.steps) > 1 {
+				trail = w.steps[:len(w.steps)-1]
+				started = w.steps
+			}
+			break
 		}
 		at, v = start, t.EntersAt()
 		run([]infra.Step{step}, nil, committed)
@@ -460,6 +473,15 @@ func (p *precedence) buildProjection(t *ops.Train, notBefore, horizon float64) *
 		h := body[len(body)-1]
 		head, tail = &h, body[:len(body)-1]
 	}
+	if len(started) > 0 {
+		start := 0.0
+		var body []ops.BodyStep
+		for _, st := range started {
+			body = append(body, ops.BodyStep{Step: st, Start: start})
+			start = body[len(body)-1].End()
+		}
+		head, tail = &body[len(body)-1], body[:len(body)-1]
+	}
 	pr.setClears(head, tail)
 	p.clearBlocks(pr)
 	return pr
@@ -537,6 +559,12 @@ type candidate struct {
 	steps   []infra.Step
 	correct bool        // runs the way the signals face
 	line    ids.TrackID // the running line it enters the station's area over; zero if none
+	// bothWays: it runs over a line signalled both ways (for a train that
+	// starts standing there, the line it leaves over)
+	bothWays bool
+	// relief: bothWays, though another candidate runs over the train's own
+	// line, signalled its way only (markRelief)
+	relief bool
 }
 
 // candidates lists the best way to each of the station's platform tracks from
@@ -554,7 +582,7 @@ func (p *precedence) candidates(t *ops.Train, from infra.Position, stn *infra.St
 		if err != nil {
 			continue
 		}
-		c := candidate{pf: pf, steps: steps, correct: ranked[0].FollowsSignals}
+		c := candidate{pf: pf, steps: steps, correct: ranked[0].FollowsSignals, bothWays: ranked[0].BothWays}
 		for i := len(steps) - 1; i >= 0; i-- {
 			if !stn.InArea(steps[i].Edge.Track.Id) {
 				c.line = steps[i].Edge.Track.Id
@@ -570,20 +598,25 @@ func (p *precedence) candidates(t *ops.Train, from infra.Position, stn *infra.St
 	if anyCorrect {
 		out = slices.DeleteFunc(out, func(c candidate) bool { return !c.correct })
 	}
-	return out
+	return markRelief(out)
 }
 
-// entryCandidates lists the station's platforms a train can enter the world
-// on, each as the one step from the world boundary.
-func (p *precedence) entryCandidates(stn *infra.Station) []candidate {
-	var out []candidate
-	for _, pf := range stn.Platforms() {
-		b := p.sim.world.TrackGraph.FindWorldBoundaryPoint(pf.Track)
-		if b == nil {
-			continue
-		}
-		edge, _ := p.sim.world.TrackGraph.Edge(pf.Track)
-		out = append(out, candidate{pf: pf, steps: []infra.Step{{Edge: edge, From: b, To: edge.Other(b)}}, correct: true})
+// markRelief marks the candidates that are relief: none if every one runs
+// over a line signalled both ways, as on a single line.
+func markRelief(cands []candidate) []candidate {
+	own := slices.ContainsFunc(cands, func(c candidate) bool { return !c.bothWays })
+	for i := range cands {
+		cands[i].relief = own && cands[i].bothWays
 	}
-	return out
+	return cands
+}
+
+// entryCandidates lists the platforms of its first station train t can come
+// into the world on (start.go), each as the step over its platform track.
+func (p *precedence) entryCandidates(t *ops.Train) []candidate {
+	var out []candidate
+	for _, w := range p.sim.entries[t.ID()] {
+		out = append(out, candidate{pf: w.pf, steps: []infra.Step{w.platformStep()}, correct: true, line: w.line, bothWays: w.bothWays})
+	}
+	return markRelief(out)
 }

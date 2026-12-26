@@ -329,3 +329,31 @@ func TestRakeLate(t *testing.T) {
 	}
 	t.Fatal("no B in the report")
 }
+
+// Trains that start standing at an in-between station: alone one has no
+// delay, and one that waits for its platform is late by its wait to enter.
+func TestStartsStanding(t *testing.T) {
+	alone := measureOn(t, singleLineWorld(), precedence(), nil, slTrain("S", 20, 60, 5, "LPA:1", "HLT:1!", "EST:1"))
+	checkSums(t, alone)
+	if d := alone.PerTrain[0].DelayMin; d == nil || !near(*d, 0) {
+		t.Errorf("alone, delay %v, want 0", d)
+	}
+
+	a := slTrain("A", 20, 60, 5, "HLT:1", "EST:1")
+	a.Schedule()[0].DwellTime = 10
+	r := measureOn(t, singleLineWorld(), precedence(), nil, a, slTrain("B", 20, 60, 6, "HLT:1", "EST:2"))
+	checkSums(t, r)
+	b := r.PerTrain[1]
+	if b.DelayMin == nil || *b.DelayMin < 5 {
+		t.Fatalf("B not late behind A: %+v", b)
+	}
+	entry := 0.0
+	for _, l := range b.Losses {
+		if l.Where == kpi.WhereEntry {
+			entry += l.Min
+		}
+	}
+	if entry < 5 {
+		t.Errorf("B waited %.2f min to enter, want most of its %.2f min of delay", entry, *b.DelayMin)
+	}
+}

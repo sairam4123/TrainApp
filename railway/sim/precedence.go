@@ -608,10 +608,13 @@ func (p *precedence) isFree(pf *infra.Platform) bool {
 }
 
 // arrivalAt is when the train, setting off now, gets to its stop k: from the
-// projection lp, or failing that the plan's window a.
+// projection lp, or failing that the plan's window a, or now with neither.
 func (p *precedence) arrivalAt(lp *projection, k int, a *assignment) float64 {
 	if v, ok := lp.visitOf(k); ok {
 		return v.arr
+	}
+	if a == nil {
+		return p.sim.CurTime()
 	}
 	return a.from + float64(p.cfg.HeadwayMin)
 }

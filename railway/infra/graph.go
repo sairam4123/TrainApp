@@ -395,6 +395,9 @@ func (graph *TrackGraph) OtherEnd(track *TrackSegment, pointId ids.PointID) *Tra
 type Position struct {
 	At  *TrackPoint
 	Via *GraphEdge
+	// Onto, with no Via, is the one edge the train can take from At: it is
+	// about to start on it (a train that starts standing at a platform).
+	Onto *GraphEdge
 }
 
 // Reversed is where a train standing at p stands once it has changed ends:
@@ -412,12 +415,15 @@ func (p Position) key() positionKey {
 	if p.Via != nil {
 		k.via = p.Via.Track.Id
 	}
+	if p.Onto != nil {
+		k.onto = p.Onto.Track.Id
+	}
 	return k
 }
 
 type positionKey struct {
-	at  ids.PointID
-	via ids.TrackID
+	at        ids.PointID
+	via, onto ids.TrackID
 }
 
 // Reach searches outward from the start positions, honouring the layout's
@@ -435,14 +441,14 @@ func (graph *TrackGraph) Reach(starts []Position, isTarget, allow func(Step) boo
 	// apart
 	words := (2*len(graph.Edges) + 63) / 64
 	seen, found := make([]uint64, words), make([]uint64, words)
-	var seenAt []ids.PointID
+	var seenAt []positionKey
 	var out []Position
 
 	queue := make([]Position, 0, len(starts))
 	for _, s := range starts {
 		if s.Via == nil {
-			if !slices.Contains(seenAt, s.At.Id) {
-				seenAt = append(seenAt, s.At.Id)
+			if k := s.key(); !slices.Contains(seenAt, k) {
+				seenAt = append(seenAt, k)
 				queue = append(queue, s)
 			}
 		} else if mark(seen, state(s.At, s.Via)) {
@@ -453,6 +459,9 @@ func (graph *TrackGraph) Reach(starts []Position, isTarget, allow func(Step) boo
 		cur := queue[head]
 		for _, edge := range graph.adjacency[cur.At.Id] {
 			if cur.Via != nil && !graph.TransitionAllowed(cur.At, cur.Via, edge) {
+				continue
+			}
+			if cur.Onto != nil && edge != cur.Onto {
 				continue
 			}
 			step := Step{Edge: edge, From: cur.At, To: edge.Other(cur.At)}

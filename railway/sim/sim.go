@@ -53,6 +53,8 @@ type Sim struct {
 	// reverse; each train's turnaround time
 	forms, formedBy map[ids.TrainID]*ops.Train
 	turnaround      map[ids.TrainID]units.Minutes
+	// entries are how each train can come into the world (start.go)
+	entries map[ids.TrainID][]entryWay
 
 	delayBands []DelayBand // Priorities.DelayBands, smallest OverMin first
 
@@ -127,6 +129,9 @@ func (s *Sim) Init() error {
 	}
 	s.linkRakes()
 	if err := s.checkSchedules(); err != nil {
+		return err
+	}
+	if err := s.findEntries(); err != nil {
 		return err
 	}
 	ilk, err := interlocking.New(s.world)

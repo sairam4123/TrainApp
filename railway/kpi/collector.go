@@ -209,6 +209,24 @@ func (c *Collector) AfterEvent(ev des.Event[ops.RailwayEvent]) {
 		c.open[occKey{t.Number, trk.Id}] = len(c.occs)
 		c.last[t.Number] = len(c.occs)
 		c.occs = append(c.occs, occupation{train: t.Number, track: trk, reserved: ev.Time, enter: ev.Time, travelEnd: ev.Time, leave: -1})
+	case ops.TrainStarted:
+		// it starts standing on every track of its body at once
+		t, ok := ev.Data.(*ops.Train)
+		if !ok {
+			return
+		}
+		for _, b := range t.Body() {
+			trk := b.Step.Edge.Track
+			k := occKey{t.Number, trk.Id}
+			reserved, ok := c.reserved[k]
+			if !ok {
+				reserved = ev.Time
+			}
+			delete(c.reserved, k)
+			c.open[k] = len(c.occs)
+			c.last[t.Number] = len(c.occs)
+			c.occs = append(c.occs, occupation{train: t.Number, track: trk, reserved: reserved, enter: ev.Time, travelEnd: ev.Time, leave: -1})
+		}
 	case ops.TrackReleased:
 		trk, ok := ev.Data.(*infra.TrackSegment)
 		if !ok {

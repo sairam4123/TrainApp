@@ -139,15 +139,25 @@ func (t *Train) Turn(route *interlocking.Route) bool {
 	return true
 }
 
-// FormOn puts a train not yet in the world on route, which holds one track
-// the train's rake stands on, run the way the train is to leave (see
-// Interlocking.Turn): its rear at the track's start, its front its length
-// along. It has no authority until it is first granted one.
+// FormOn puts a train not yet in the world on route, standing on all of it,
+// run the way the train is to leave. On one track (its rake was standing
+// there, see Interlocking.Turn, or it starts there) its rear is at the
+// track's start and its front its length along. On several, for a train
+// longer than the last of them, its front is at the last one's end. It has no
+// authority until it is first granted one.
 func (t *Train) FormOn(route *interlocking.Route) {
-	step := route.Step(0)
-	t.body = []BodyStep{{Step: step, Route: route, Start: 0}}
+	t.body = nil
+	end := 0.0
+	for i := range route.End() {
+		b := BodyStep{Step: route.Step(i), Route: route, Start: end}
+		t.body = append(t.body, b)
+		end = b.End()
+		t.FacingToward = b.Step.To
+	}
 	t.odo = float64(t.Length)
-	t.FacingToward = step.To
+	if len(t.body) > 1 {
+		t.odo = end
+	}
 	t.route = route
 	t.ma = nil
 }

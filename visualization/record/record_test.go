@@ -380,3 +380,51 @@ func TestRecordingFromAState(t *testing.T) {
 		})
 	}
 }
+
+// A train that starts standing at an in-between station is drawn there at
+// once, its front its length along the platform track, and the replay keeps
+// up with the sim.
+func TestStartRecorded(t *testing.T) {
+	s := &sim.Sim{OutputDir: t.TempDir()}
+	s.SetWorld(worlds.BuildJunctionWorld(2))
+	a := &ops.Train{Name: "A", Number: "A", MaxSpeed: units.KMPH(100), Stock: &ops.Stock{LengthM: ptr(200.0)}}
+	a.AddSchedule(ops.NewStopPoint("MID", 3, "1").SetEntryTime(5))
+	a.AddSchedule(ops.NewStopPoint("WJN", 2, ""))
+	if err := s.AddTrain(a); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	rec, err := record.New(&buf, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &checker{t: t, s: s, rec: rec, buf: &buf, state: vizproto.NewState()}
+	c.catchUp()
+	started := false
+	s.Observer = sim.Observers{c, onEvent(func(ev des.Event[ops.RailwayEvent]) {
+		if ev.Type != ops.TrainStarted {
+			return
+		}
+		started = true
+		m := c.state.Trains["A"]
+		want := 200 / float64(a.CurrentTrack().Length)
+		if m.Track != a.CurrentTrack().Id.String() || len(m.Keys) != 1 || math.Abs(m.Keys[0].Frac-want) > 1e-3 {
+			t.Errorf("starts drawn as %+v, want its front %.3f along %s", m, want, a.CurrentTrack())
+		}
+	})}
+	runErr := s.Run()
+	if err := rec.Close(runErr); err != nil || runErr != nil {
+		t.Fatal(err, runErr)
+	}
+	if !started {
+		t.Error("no TRAIN_START")
+	}
+}
+
+type onEvent func(des.Event[ops.RailwayEvent])
+
+func (onEvent) Logged(slog.Level, string, []slog.Attr)      {}
+func (f onEvent) AfterEvent(ev des.Event[ops.RailwayEvent]) { f(ev) }

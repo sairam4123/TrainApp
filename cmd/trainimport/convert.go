@@ -52,7 +52,8 @@ const (
 //	                      "enter": {"stn": "KKDI", "at": "00:55"}}}}
 //
 // enter is when a train that comes into the world without calling passes
-// the station it enters at, in place of the estimate (see extend). forms is
+// the station it enters at, in place of the estimate, and which station that
+// is, where there is more than one way in (see extend). forms is
 // the train the rake forms at the end of its run, and forms_source where
 // that link comes from (see links).
 type trainList struct {
@@ -383,15 +384,21 @@ type extended struct {
 // its first call or goes on beyond its last: a first call that is not its
 // Source (or a last that is not its Destination) at a station the track
 // runs on beyond. It runs the longest way on, through each station there as
-// a pass. It enters at the pass's time in the train list if given, else as
-// long before its first call as its own average speed over its calls takes
-// it to run the way in.
+// a pass; with an enter in the train list it runs in from there instead, e.g.
+// from an entry point on a branch. It enters at the pass's time in the train
+// list if given, else as long before its first call as its own average speed
+// over its calls takes it to run the way in.
 func extend(s *infra.Snapshot, number string, stations []string, stops []stop, enter *enterAt) (extended, []string, error) {
 	first, last := stops[0], stops[len(stops)-1]
 	out := extended{stations: stations, entry: first.arr}
 	var warnings []string
 	if first.A != source {
-		if before := longest(s, func(x string) []edit.Route { return edit.Routes(s, x, stations[len(stations)-1], 0) }, stations, true); before != nil {
+		if before := longest(s, func(x string) []edit.Route {
+			if enter != nil && x != enter.Stn {
+				return nil
+			}
+			return edit.Routes(s, x, stations[len(stations)-1], 0)
+		}, stations, true); before != nil {
 			in := before.Stations[:len(before.Stations)-len(stations)]
 			out.stations = append(slices.Clone(in), stations...)
 			entry, how, err := entryTime(s, in[0], first, last, enter)

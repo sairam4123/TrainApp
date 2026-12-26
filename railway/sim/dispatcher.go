@@ -93,7 +93,8 @@ type RouteRequest struct {
 	PrefPfNo string
 
 	// Entry is true for a train waiting to enter the world, which appears on a
-	// boundary platform rather than running from its current position.
+	// platform of its first station rather than running from its current
+	// position.
 	Entry bool
 	// From is where the route must start, for a running train asking on
 	// approach: the end of the route it is on. nil for where the train
@@ -105,12 +106,12 @@ type RouteRequest struct {
 }
 
 var (
-	ErrNoEntryPlatform = errors.New("no free platform at the world boundary")
+	ErrNoEntryPlatform = errors.New("no free platform to enter the world on")
 	ErrUnsafe          = errors.New("granting it could deadlock")
 )
 
 // RequestEntry finds a route for a train entering the world at a station:
-// the train appears on a free platform that touches the sim boundary,
+// the train appears on a free platform it can come in on (start.go),
 // preferring prefPfNo. On failure the request is queued.
 func (disp *Dispatcher) RequestEntry(train *ops.Train, toStn *infra.Station, prefPfNo string) (*interlocking.Route, bool) {
 	return disp.request(&RouteRequest{Train: train, Station: toStn, PrefPfNo: prefPfNo, Entry: true})
@@ -329,13 +330,14 @@ func (disp *Dispatcher) try(req *RouteRequest) (*interlocking.Route, []ids.Track
 	var route *interlocking.Route
 	var err error
 	var pfs []*infra.Platform
+	planned := false
 	disp.refused = map[*infra.Platform]error{}
 	if disp.prec != nil {
 		v := disp.prec.evaluate(req)
 		if v.hold {
 			return nil, v.waitOn, v.err
 		}
-		pfs = v.order
+		pfs, planned = v.order, len(v.order) > 0
 	}
 	if pfs == nil {
 		pfs = byFit(req.Train, disp.stopOf(req), platformsByPreference(req.Station, req.PrefPfNo))
@@ -343,7 +345,7 @@ func (disp *Dispatcher) try(req *RouteRequest) (*interlocking.Route, []ids.Track
 	if req.Entry {
 		route, err = disp.tryEntry(req, pfs, &blockers)
 	} else {
-		route, err = disp.tryRoute(req, pfs, &blockers)
+		route, err = disp.tryRoute(req, pfs, planned, &blockers)
 	}
 	if err == nil && disp.prec != nil {
 		k := 0
@@ -369,12 +371,11 @@ func (disp *Dispatcher) tryEntry(req *RouteRequest, pfs []*infra.Platform, block
 	var firstErr error
 	unsafeAt := "" // a later platform refused as unsafe
 	for _, pf := range pfs {
-		boundary := disp.world.TrackGraph.FindWorldBoundaryPoint(pf.Track)
-		if boundary == nil {
+		way, ok := disp.sim.entryOn(req.Train, pf)
+		if !ok {
 			continue
 		}
-		edge, _ := disp.world.TrackGraph.Edge(pf.Track)
-		route, err := disp.attempt(&infra.Path{InitPoint: boundary, Edges: []*infra.GraphEdge{edge}}, req, blockers)
+		route, err := disp.attempt(way.path(), req, blockers)
 		if err == nil {
 			return route, nil
 		}
@@ -403,10 +404,14 @@ func withUnsafe(first error, at string) error {
 
 // tryRoute reserves the first signal section of the best way from the train
 // to a platform of the station. Ways to free platforms are tried before ways
-// to occupied ones (in the order of pfs within each), then by rank.
+// to occupied ones (in the order of pfs within each), then by rank. Where the
+// train has a line of its own, every way over it is tried before any over a
+// line signalled both ways, so a platform that is only occupied for now does
+// not send it there: unless the first of pfs is reached that way, and is where
+// the station plan (planned) or the timetable wants it.
 // Wrong-direction running is only considered when the station cannot be
 // reached the right way at all (e.g. single-line working).
-func (disp *Dispatcher) tryRoute(req *RouteRequest, pfs []*infra.Platform, blockers *blockerSet) (*interlocking.Route, error) {
+func (disp *Dispatcher) tryRoute(req *RouteRequest, pfs []*infra.Platform, planned bool, blockers *blockerSet) (*interlocking.Route, error) {
 	train := req.Train
 	from, via := train.FacingToward, train.CurrentEdge()
 	if req.From != nil {
@@ -416,54 +421,66 @@ func (disp *Dispatcher) tryRoute(req *RouteRequest, pfs []*infra.Platform, block
 		return nil, errors.New("train has no position")
 	}
 
-	type candidates struct {
-		pf     *infra.Platform
-		ranked []infra.RankedPath
+	type way struct {
+		pf *infra.Platform
+		infra.RankedPath
 	}
-	var free, busy []candidates
+	var free, busy []way
 	anyCorrect := false
-	for _, pf := range pfs {
+	reliefFirst := false // the first of pfs is meant, and only reached over a both-ways line
+	for i, pf := range pfs {
 		ranked := disp.rankedPaths(from, via, pf.Track)
-		c := candidates{pf, ranked}
-		if disp.ilk.IsTrackFree(pf.Track) {
-			free = append(free, c)
-		} else {
-			busy = append(busy, c)
+		if i == 0 && len(ranked) > 0 {
+			reliefFirst = ranked[0].BothWays && (planned || pf.PfNo == req.PrefPfNo)
 		}
-		anyCorrect = anyCorrect || slices.ContainsFunc(ranked, func(r infra.RankedPath) bool { return r.FollowsSignals })
+		for _, r := range ranked {
+			if disp.ilk.IsTrackFree(pf.Track) {
+				free = append(free, way{pf, r})
+			} else {
+				busy = append(busy, way{pf, r})
+			}
+			anyCorrect = anyCorrect || r.FollowsSignals
+		}
+	}
+	ways := slices.DeleteFunc(append(free, busy...), func(w way) bool { return anyCorrect && !w.FollowsSignals })
+	if !reliefFirst {
+		slices.SortStableFunc(ways, func(a, b way) int {
+			switch {
+			case a.BothWays == b.BothWays:
+				return 0
+			case b.BothWays:
+				return -1
+			}
+			return 1
+		})
 	}
 
 	tried := map[string]struct{}{}
 	var firstErr error
 	unsafeAt := "" // a later way, to this platform, refused as unsafe
-	for _, c := range append(free, busy...) {
-		for _, r := range c.ranked {
-			if anyCorrect && !r.FollowsSignals {
-				continue
-			}
-			steps, err := r.Path.Steps()
-			if err != nil {
-				continue
-			}
-			section := r.Path.Prefix(disp.world.SectionEnd(steps, 0))
-			key := section.String()
-			if _, done := tried[key]; done {
-				continue
-			}
-			tried[key] = struct{}{}
+	for _, w := range ways {
+		steps, err := w.Path.Steps()
+		if err != nil {
+			continue
+		}
+		section := w.Path.Prefix(disp.world.SectionEnd(steps, 0))
+		key := section.String()
+		if _, done := tried[key]; done {
+			continue
+		}
+		tried[key] = struct{}{}
 
-			route, err := disp.attempt(section, req, blockers)
-			if err == nil {
-				return route, nil
-			}
-			if disp.refused[c.pf] == nil {
-				disp.refused[c.pf] = err
-			}
-			if firstErr == nil {
-				firstErr = err
-			} else if unsafeAt == "" && errors.Is(err, ErrUnsafe) {
-				unsafeAt = c.pf.Track.String()
-			}
+		route, err := disp.attempt(section, req, blockers)
+		if err == nil {
+			return route, nil
+		}
+		if disp.refused[w.pf] == nil {
+			disp.refused[w.pf] = err
+		}
+		if firstErr == nil {
+			firstErr = err
+		} else if unsafeAt == "" && errors.Is(err, ErrUnsafe) {
+			unsafeAt = w.pf.Track.String()
 		}
 	}
 	if firstErr == nil {

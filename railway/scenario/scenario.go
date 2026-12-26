@@ -5,7 +5,8 @@
 //	 "schedule": "schedules/sl-12.json", "profile": "../profiles/ir.json",
 //	 "disruptions": [{"train": "0452U", "kind": "stand", "stn": "PDKT", "min": 30}]}
 //
-// world is tpjkkdi, tpjkkdi-sl, tpjkkdi-dl or a world snapshot; file paths are relative
+// world is tpjkkdi, tpjkkdi-sl, tpjkkdi-dl, msvm-dl or a world snapshot; file
+// paths are relative
 // to the scenario file.
 //
 // "safety": "off" runs it without the sim's deadlock avoidance (see

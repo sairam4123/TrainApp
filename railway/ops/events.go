@@ -16,6 +16,9 @@ const (
 	// in its place; TrainFormed is the other train, formed (Train.Forms).
 	TrainForms  RailwayEvent = "TRAIN_FORMS"
 	TrainFormed RailwayEvent = "TRAIN_FORMED"
+	// TrainStarted is a train starting its run standing at its first stop,
+	// where the world has no edge to enter from.
+	TrainStarted RailwayEvent = "TRAIN_START"
 
 	// TRK //
 	// TrackReserved  RailwayEvent = "TRACK_RESERVE"

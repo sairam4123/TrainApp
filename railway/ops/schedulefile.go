@@ -32,8 +32,9 @@ import (
 // long, or an arr and a dep to keep to, with an optional min_dwell it stands
 // even when late. A pass may give an arr, the time it is due through;
 // without one it is untimed. pf is the preferred platform; left out, the
-// dispatcher picks. The first point's arr is when the train enters the world
-// and is required; an untimed stop takes no arr anywhere else. Times are in
+// dispatcher picks. The first point's arr is when the train enters the world,
+// or starts standing at a station away from the world's edge (which takes a
+// stop, not a pass), and is required; an untimed stop takes no arr anywhere else. Times are in
 // minutes.
 
 // ScheduleFile is a schedule file's contents, as written: the trains as

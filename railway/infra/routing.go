@@ -69,14 +69,51 @@ func (w *World) IsLegalPath(path *Path) bool {
 	return true
 }
 
+// SignalledBothWays reports whether the track has signals for running either
+// way. Unsignalled track does not count.
+func (w *World) SignalledBothWays(track *TrackSegment) bool {
+	e, ok := w.TrackGraph.Edges[track.Id]
+	if !ok {
+		return false
+	}
+	sigs := w.signalsOnTrack[track.Id]
+	return slices.ContainsFunc(sigs, func(s *Signal) bool { return s.FacesMovement(e.From, e.To) }) &&
+		slices.ContainsFunc(sigs, func(s *Signal) bool { return s.FacesMovement(e.To, e.From) })
+}
+
+// usesBothWaysLine reports whether the path runs over a line between stations
+// that is signalled both ways.
+func (w *World) usesBothWaysLine(path *Path) bool {
+	steps, err := path.Steps()
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(steps, func(st Step) bool {
+		if !w.SignalledBothWays(st.Edge.Track) {
+			return false
+		}
+		for _, stn := range w.stations {
+			if stn.InArea(st.Edge.Track.Id) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
 // RankedPath is a candidate path with the facts used to rank it.
 type RankedPath struct {
 	Path           *Path
 	FollowsSignals bool
+	// BothWays: it runs over a line signalled both ways. Where there is also
+	// a line signalled for the train's own direction only, that is its own
+	// line, and the both-ways one is relief for when its own is refused.
+	BothWays bool
 }
 
 // RankedPaths returns the candidate paths from `from` to `to`, signal-correct
-// paths first, then shortest first. Ordering is deterministic. via is the edge
+// paths first, then those that keep off lines signalled both ways, then
+// shortest first. Ordering is deterministic. via is the edge
 // the train is standing on (nil if it is entering the world); paths never
 // reverse onto it. Requires Finalize.
 //
@@ -112,11 +149,17 @@ func (w *World) rankPaths(from *TrackPoint, via *GraphEdge, to *TrackSegment) ([
 	}
 	ks := make([]keyed, len(paths))
 	for i, p := range paths {
-		ks[i] = keyed{RankedPath{p, w.FollowsSignals(p)}, float64(p.Length())}
+		ks[i] = keyed{RankedPath{p, w.FollowsSignals(p), w.usesBothWaysLine(p)}, float64(p.Length())}
 	}
 	slices.SortStableFunc(ks, func(a, b keyed) int {
 		if a.FollowsSignals != b.FollowsSignals {
 			if a.FollowsSignals {
+				return -1
+			}
+			return 1
+		}
+		if a.BothWays != b.BothWays {
+			if b.BothWays {
 				return -1
 			}
 			return 1

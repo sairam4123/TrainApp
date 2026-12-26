@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"trainapp/des"
 	"trainapp/railway/ids"
 	"trainapp/railway/infra"
 	"trainapp/railway/ops"
@@ -126,16 +125,8 @@ func (tc *TrainController) form(arrived float64) {
 	stop, _ := t.CurrentStop()
 	stop.RecordArrival(max(now, stop.ArrTime))
 	stop.SetReadyAt(arrived + float64(sim.turnaround[t.ID()]))
-	tc.recordPlatform(stop)
-	tc.phase = phaseDwelling
-	tc.turned, tc.turnedOn = true, t.Route()
-	tc.since = now
-	sim.dispatcher.turned(t.ID(), t.Route())
-	dwell := stop.ExpDwellTime(now, sim.MinStop()) + stop.ExtraStand()
-	tc.arrivedAt = now
-	tc.dwellEnd = now + max(float64(dwell), des.MinDeltaTime)
 	sim.ScheduleEventNext(ops.TrainFormed, t, t.ID())
-	sim.ScheduleEventAfter(dwell, ops.TrainDwellEnd, t, t.ID())
+	tc.standFor(t.Route(), stop.ExpDwellTime(now, sim.MinStop())+stop.ExtraStand())
 }
 
 // formedProjection starts the look-ahead of a train still to be formed from

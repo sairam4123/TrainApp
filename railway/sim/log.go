@@ -168,6 +168,9 @@ func (s *Sim) logEvent(ev des.Event[ops.RailwayEvent]) {
 		switch ev.Type {
 		case ops.TrainArrived:
 			attrs = append(attrs, s.overhangAttrs(data)...)
+		case ops.TrainStarted:
+			attrs = append(attrs, "toward", data.FacingToward.Id.String())
+			attrs = append(attrs, s.overhangAttrs(data)...)
 		case ops.TrainForms:
 			attrs = append(attrs, "forms", data.Number)
 		case ops.TrainFormed:

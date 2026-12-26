@@ -258,3 +258,28 @@ func TestLinks(t *testing.T) {
 		t.Errorf("%d warnings, want 3: %v", len(warn), warn)
 	}
 }
+
+// A train that is not from its first call's station runs in the longest way,
+// unless the train list says it comes in elsewhere: here by the branch from
+// NJN, not from EJN.
+func TestEnterByABranch(t *testing.T) {
+	w := worlds.BuildJunctionWorld(2)
+	s, err := w.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := []call{
+		{Code: "MID", Dist: "0", Pf: "1", A: "07:00", D: "07:05", ADay: "1", DDay: "1"},
+		{Code: "WJN", Dist: "10", Pf: "1", A: "07:20", D: "Destination", ADay: "1", DDay: "1"},
+	}
+	tr, _, err := convertTrain(s, "1", calls, express, opt)
+	if err != nil || stations(tr) != "-EJN MID WJN" {
+		t.Errorf("by default: %s, %v", stations(tr), err)
+	}
+	given := express
+	given.Enter = &enterAt{Stn: "NJN", At: "06:45"}
+	tr, _, err = convertTrain(s, "1", calls, given, opt)
+	if err != nil || stations(tr) != "-NJN MID WJN" || *tr.Points[0].Arr != 6*60+45 {
+		t.Errorf("by NJN: %s, %v", stations(tr), err)
+	}
+}

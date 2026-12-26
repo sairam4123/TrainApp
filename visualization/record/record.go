@@ -191,9 +191,9 @@ func (r *Recorder) diff(ev *des.Event[ops.RailwayEvent]) {
 			} else {
 				msg.TStart, msg.TEnd, msg.Keys = now, now, []vizproto.Key{{T: now, Frac: standing(train)}}
 			}
-		case ev != nil && (ev.Type == ops.TrainReversed || ev.Type == ops.TrainFormed) && ev.TrainID == train.Number:
-			// it faces the other way, standing where its rear was: one key
-			// holds its front there
+		case ev != nil && (ev.Type == ops.TrainReversed || ev.Type == ops.TrainFormed || ev.Type == ops.TrainStarted) && ev.TrainID == train.Number:
+			// it faces the other way, standing where its rear was, or starts
+			// standing: one key holds its front there
 			step, _ := train.HeadStep()
 			now := round(r.sim.CurTime())
 			msg.Track = edge.Track.Id.String()

@@ -147,6 +147,10 @@ func (tc *TrainController) OnEvent(event ops.RailwayEvent, data any) {
 		ma := data.(*ops.MovementAuthority)
 		switch tc.phase {
 		case phaseOutside:
+			if sim.startsStanding(train) {
+				tc.start(ma.Route())
+				return
+			}
 			// entering the world is arriving at the first stop, whose
 			// timetabled arrival is the entry time
 			stop, _ := train.CurrentStop()
@@ -341,7 +345,7 @@ func (tc *TrainController) OnEvent(event ops.RailwayEvent, data any) {
 		train.Priority = data.(priorityChange).to
 		tc.reprioritized = true
 
-	case ops.TrackReleased, ops.WorldExited, ops.TrainReversed, ops.TrainForms, ops.TrainFormed:
+	case ops.TrackReleased, ops.WorldExited, ops.TrainReversed, ops.TrainForms, ops.TrainFormed, ops.TrainStarted:
 		// logged only
 
 	default:

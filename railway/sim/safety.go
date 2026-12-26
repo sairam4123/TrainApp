@@ -88,7 +88,7 @@ func routeEnd(route *interlocking.Route) infra.Position {
 
 // standing returns where the train stands for planning, once its granted
 // route is run, and the index of the first stop it still has to call at. A
-// train not in the world yet stands at the boundary of its first station.
+// train not in the world yet stands where it can come in at its first station.
 func (disp *Dispatcher) standing(t *ops.Train) ([]infra.Position, int) {
 	return disp.standingWith(t, disp.frontier[t.ID()])
 }
@@ -116,12 +116,8 @@ func (disp *Dispatcher) standingWith(t *ops.Train, r *interlocking.Route) ([]inf
 		return nil, 0 // still to be formed: the train it is formed from stands for it
 	}
 	var out []infra.Position
-	if stn, ok := disp.world.GetStation(sched[0].StnCode); ok {
-		for _, pf := range stn.Platforms() {
-			if b := disp.world.TrackGraph.FindWorldBoundaryPoint(pf.Track); b != nil {
-				out = append(out, infra.Position{At: b})
-			}
-		}
+	for _, w := range disp.sim.entries[t.ID()] {
+		out = append(out, w.start())
 	}
 	return out, 0
 }
@@ -511,6 +507,9 @@ func (st *checkState) key() string {
 			b.WriteString(" " + p.At.Id.String())
 			if p.Via != nil {
 				b.WriteString("<" + p.Via.Track.Id.String())
+			}
+			if p.Onto != nil {
+				b.WriteString(">" + p.Onto.Track.Id.String())
 			}
 		}
 		b.WriteString(";")

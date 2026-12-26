@@ -23,11 +23,21 @@ import (
 // the only loops lie across another line's main: crossing over and back costs
 // more than the stand.
 //
+// A track with no platform is a through track only if it is some line's main.
+// One that is not is a loop, though nobody can board there: a train running
+// through stays on its main, platform or not, and does not slow for the loop's
+// turnouts.
+//
 // With through_track_max_stay_min set, a train that does not call (a pass or
 // a halt) takes its own through track first, whether it runs through or
 // stands there, up to that long: the platforms stay free for trains that
 // call. A higher-priority train due in the same window still gets the
 // through track first, as the plan goes highest priority first.
+//
+// Where a train has a line signalled for its own direction only, that is its
+// own line. One signalled both ways beside it is relief: tracks reached over it
+// come after every track reached over its own line, unless the timetable books
+// the train there.
 //
 // The plan gives out a station's tracks to the trains due there within the
 // horizon, highest priority first, each taking the first track in its order
@@ -60,16 +70,31 @@ func plainStay(sp *ops.SchedulePoint) float64 {
 	return 0
 }
 
+// planClass is the class the station plan gives one of the station's tracks:
+// its TrackClass, but a through track that is no line's main is a loop.
+func planClass(stn *infra.Station, pf *infra.Platform) infra.TrackClass {
+	class := stn.TrackClass(pf.Id)
+	if class == infra.Through && len(stn.MainLinesOf(pf.Id)) == 0 {
+		return infra.Loop
+	}
+	return class
+}
+
 // rank orders a candidate for train t at stop k: lower is better. stay is how
 // long the train is expected to stand there. A pinned platform comes first;
 // then every candidate the train fits better comes before one it fits worse
-// (fit.go), and within a fit the station's rules order them.
+// (fit.go), and within a fit the station's rules order them. Tracks reached
+// over a relief line come after all of those, but for the timetabled one.
 func (p *precedence) rank(t *ops.Train, k int, stn *infra.Station, c candidate, stay float64) int {
 	r := p.trackRank(t, k, stn, c, stay)
 	if r < 0 {
 		return r // pinned
 	}
-	return r + 10*int(fitOf(t, t.Schedule()[k], c.pf))
+	r += 10 * int(fitOf(t, t.Schedule()[k], c.pf))
+	if c.relief && c.pf.PfNo != t.Schedule()[k].SpPfNo {
+		r += 100
+	}
+	return r
 }
 
 // trackRank orders a candidate by the station's rules alone, from 0 to 9, or
@@ -79,7 +104,7 @@ func (p *precedence) trackRank(t *ops.Train, k int, stn *infra.Station, c candid
 	if pf, ok := p.pinned[pinKey{t.ID(), stn.Code}]; ok && pf == c.pf.PfNo {
 		return -1
 	}
-	class := stn.TrackClass(c.pf.Id)
+	class := planClass(stn, c.pf)
 	timetabled := c.pf.PfNo == sp.SpPfNo
 	mine := false
 	if m, ok := stn.MainFor(c.line); ok && m == c.pf {
@@ -151,7 +176,7 @@ func (p *precedence) trackRank(t *ops.Train, k int, stn *infra.Station, c candid
 // due (metByEqual): the through track stays free for that train.
 func (p *precedence) notCallingRank(t *ops.Train, k int, stn *infra.Station, c candidate, stay float64, mine, others bool) int {
 	sp := t.Schedule()[k]
-	class := stn.TrackClass(c.pf.Id)
+	class := planClass(stn, c.pf)
 	standing := p.standing(stay)
 	r := 4
 	switch {
@@ -227,7 +252,9 @@ func (p *precedence) standing(stay float64) bool {
 // first the way in and out that crosses fewest other running lines' main
 // routes, then the quickest way through the station's throats. So a train is
 // not sent across the other line to a loop on the far side when there is one
-// next to its own. Platform order breaks what ties remain. Tracks the train
+// next to its own. Where some of the tracks lead on to its own line, one that
+// leads on only to a line signalled both ways counts as a crossing more.
+// Platform order breaks what ties remain. Tracks the train
 // cannot call at (callable) are left out, so the list may be empty.
 func (p *precedence) rankCandidates(t *ops.Train, k int, stn *infra.Station, cands []candidate, stay float64) []candidate {
 	type keyed struct {
@@ -235,6 +262,7 @@ func (p *precedence) rankCandidates(t *ops.Train, k int, stn *infra.Station, can
 		rank      int
 		crossings int
 		time      float64
+		relief    bool // leads on only to a both-ways line
 	}
 	var ks []keyed
 	for _, c := range cands {
@@ -242,7 +270,14 @@ func (p *precedence) rankCandidates(t *ops.Train, k int, stn *infra.Station, can
 			continue
 		}
 		crossings, time := p.side(t, k, stn, c)
-		ks = append(ks, keyed{c, p.rank(t, k, stn, c, stay), crossings, time})
+		ks = append(ks, keyed{c, p.rank(t, k, stn, c, stay), crossings, time, p.leavesByRelief(t, k, stn, c)})
+	}
+	if slices.ContainsFunc(ks, func(kc keyed) bool { return !kc.relief }) {
+		for i := range ks {
+			if ks[i].relief {
+				ks[i].crossings++
+			}
+		}
 	}
 	slices.SortStableFunc(ks, func(a, b keyed) int {
 		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.crossings, b.crossings), cmp.Compare(a.time, b.time))
@@ -254,6 +289,31 @@ func (p *precedence) rankCandidates(t *ops.Train, k int, stn *infra.Station, can
 	return out
 }
 
+// leavesByRelief reports whether every way on from the candidate's track to
+// the train's next station runs over a line signalled both ways.
+func (p *precedence) leavesByRelief(t *ops.Train, k int, stn *infra.Station, c candidate) bool {
+	onward := p.onward(t, k, stn, c)
+	return len(onward) > 0 && !slices.ContainsFunc(onward, func(o candidate) bool { return !o.bothWays })
+}
+
+// onward is the ways on from the candidate's track to the train's next
+// station, none if it has no other to go to.
+func (p *precedence) onward(t *ops.Train, k int, stn *infra.Station, c candidate) []candidate {
+	sched := t.Schedule()
+	if k+1 >= len(sched) || len(c.steps) == 0 {
+		return nil
+	}
+	next, ok := p.sim.world.GetStation(sched[k+1].StnCode)
+	if !ok || next == stn {
+		return nil
+	}
+	from := endOf(c.steps[len(c.steps)-1])
+	if sched[k].Reverse {
+		from = from.Reversed() // it leaves by the end it came in at
+	}
+	return p.candidates(t, from, next)
+}
+
 // side measures how far the candidate's track is from the train's own side
 // of the station: how many tracks of its way in and out (the track itself
 // included) cross another running line's main route, and the time spent in
@@ -262,20 +322,14 @@ func (p *precedence) side(t *ops.Train, k int, stn *infra.Station, c candidate) 
 	in := c.steps
 	var out []infra.Step
 	outLine := ids.TrackID{}
-	sched := t.Schedule()
-	if k+1 < len(sched) && len(c.steps) > 0 {
-		if next, ok := p.sim.world.GetStation(sched[k+1].StnCode); ok && next != stn {
-			best := math.Inf(1)
-			from := endOf(c.steps[len(c.steps)-1])
-			if sched[k].Reverse {
-				from = from.Reversed() // it leaves by the end it came in at
-			}
-			for _, onward := range p.candidates(t, from, next) {
-				steps, line := stationPart(stn, onward.steps)
-				if tt := throatTime(stn, c.pf, steps); tt < best {
-					best, out, outLine = tt, steps, line
-				}
-			}
+	best := math.Inf(1)
+	for _, onward := range p.onward(t, k, stn, c) {
+		if onward.relief {
+			continue // it leaves by its own line
+		}
+		steps, line := stationPart(stn, onward.steps)
+		if tt := throatTime(stn, c.pf, steps); tt < best {
+			best, out, outLine = tt, steps, line
 		}
 	}
 	own := map[ids.TrackID]bool{c.line: true, outLine: true}
@@ -433,7 +487,7 @@ func (p *precedence) buildPlan(stn *infra.Station) *stationPlan {
 		}
 		var cands []candidate
 		if v.from == nil {
-			cands = p.entryCandidates(stn)
+			cands = p.entryCandidates(t)
 		} else {
 			cands = p.candidates(t, *v.from, stn)
 		}
@@ -477,7 +531,7 @@ func (p *precedence) buildPlan(stn *infra.Station) *stationPlan {
 			if _, busy := pl.bookedBy(d.t.ID(), c.pf, a.from, a.to); busy {
 				continue
 			}
-			if refuge && !c.pf.IsThrough() {
+			if refuge && planClass(stn, c.pf) != infra.Through {
 				if blocked := p.blockedCalls(pl, d.t, win, c.pf, rest[i+1:]); len(blocked) > 0 {
 					if first == nil {
 						first, calls = c.pf, blocked
@@ -834,7 +888,7 @@ func (p *precedence) changeReason(t *ops.Train, k int, stn *infra.Station, pf *i
 	case sp.IsPass() || (p.cfg.throughRefuge() && !passengers(sp)):
 		if p.rank(t, k, stn, *tt, a.stay) > p.rank(t, k, stn, *got, a.stay) {
 			switch {
-			case p.standing(a.stay) && p.cfg.throughRefuge() && stn.TrackClass(got.pf.Id) == infra.Through:
+			case p.standing(a.stay) && p.cfg.throughRefuge() && planClass(stn, got.pf) == infra.Through:
 				return reasonRefuge, ids.TrainID{}
 			case p.standing(a.stay):
 				return reasonStanding, ids.TrainID{}

@@ -36,7 +36,7 @@ import (
 func main() {
 	log.SetFlags(0)
 	name := flag.String("name", "", "the scenario's name, and its files' (required)")
-	worldName := flag.String("world", "tpjkkdi-sl", "the world: tpjkkdi, tpjkkdi-sl, tpjkkdi-dl or a world snapshot (.json)")
+	worldName := flag.String("world", "tpjkkdi-sl", "the world: tpjkkdi, tpjkkdi-sl, tpjkkdi-dl, msvm-dl or a world snapshot (.json)")
 	trainsPath := flag.String("trains", "", "the train list (default <dir>/<name>/trains.json)")
 	dir := flag.String("dir", "scenarios", "the scenarios directory to write into")
 	profile := flag.String("profile", "../profiles/ir.json", "the profile, as the scenario names it, relative to the scenario file")

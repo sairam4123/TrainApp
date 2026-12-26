@@ -20,6 +20,7 @@ func TestSnapshotsUnchanged(t *testing.T) {
 		"tpjkkdi":    BuildTpjKkdiWorld,
 		"tpjkkdi-sl": BuildTpjKkdiSingleLineWorld,
 		"tpjkkdi-dl": BuildTpjKkdiDoubleLineWorld,
+		"msvm-dl":    BuildMsVmDoubleLineWorld,
 		"single": func() *infra.World {
 			return BuildSingleLineWorld(SingleLineOptions{TerminusPlatforms: 3, LoopPlatforms: 2, BlocksPerLine: 3})
 		},
