@@ -36,6 +36,17 @@ type Platform struct {
 	Length units.Meters
 
 	Track *TrackSegment
+
+	// Islands names the physical platforms the track runs beside: two tracks
+	// of a station with a name in common share one, so passengers walk
+	// straight across. Empty if that is not known.
+	Islands []string
+}
+
+// SharesPlatform reports whether the two tracks run either side of one
+// physical platform, or are the same track.
+func (pf *Platform) SharesPlatform(other *Platform) bool {
+	return pf == other || slices.ContainsFunc(pf.Islands, func(name string) bool { return slices.Contains(other.Islands, name) })
 }
 
 func (stn *Station) Init() {
@@ -64,6 +75,22 @@ func (stn *Station) NewStationPlatform(track *TrackSegment, pfNo string, length 
 	}
 	stn.platforms[pf.Id] = pf
 	stn.pfNoMapCache[pf.PfNo] = pf.Id
+}
+
+// AddIsland names a physical platform that platform pfNo's track runs beside
+// (Platform.Islands). It panics if the station has no such platform.
+func (stn *Station) AddIsland(pfNo, island string) {
+	pf, ok := stn.PlatformNo(pfNo)
+	if !ok {
+		panic(fmt.Sprintf("infra: station %s has no platform %s", stn.Code, pfNo))
+	}
+	pf.Islands = append(pf.Islands, island)
+}
+
+// PlatformNo returns the station's platform with the number, if it has one.
+func (stn *Station) PlatformNo(pfNo string) (*Platform, bool) {
+	pf, ok := stn.platforms[stn.pfNoMapCache[pfNo]]
+	return pf, ok
 }
 
 func (stn *Station) FindStnPlatform(pfNo string) *TrackSegment {

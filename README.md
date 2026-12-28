@@ -353,6 +353,7 @@ The other worlds in `worlds/` are not run by `trainapp`. The single-line and jun
 - Trains always obey their movement authority, so signals passed at danger (SPADs) and other failures are not modelled: they would make a run probabilistic. If they are added later, they will need a seeded random source, so that the same seed still gives the same log.
 - Per-railway numbers (classes, delay bands, precedence thresholds, rolling stock, KPI bands) live in a JSON profile. The sim gives them no meaning of its own.
 - Each new piece of realism is switched off by leaving its settings out: a profile without `rolling_stock`, `follow_horizon_min` or `through_track_max_stay_min` runs exactly as before them.
+- With `prefer_same_platform` set, a train that calls and cannot have its booked platform tries the other side of the same platform first, where the world lists which tracks share one (`islands`). Only `msvm-dl` does so far.
 - Wrong-direction running is a candidate, not a rejection: it is used only when there is no correct-direction way to a station.
 
 ## Known limitations

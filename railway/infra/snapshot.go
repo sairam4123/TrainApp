@@ -106,6 +106,8 @@ type SnapshotPlatform struct {
 	No      string  `json:"no"`
 	Track   string  `json:"track"`
 	LengthM float64 `json:"length_m"`
+	// Islands is the physical platforms beside the track (Platform.Islands).
+	Islands []string `json:"islands,omitempty"`
 }
 
 // Snapshot describes the world as plain data. It fails if two points' ids
@@ -162,7 +164,7 @@ func (w *World) Snapshot() (*Snapshot, error) {
 	for _, stn := range w.ListStations() {
 		st := SnapshotStation{Code: string(stn.Code), Name: stn.Name, Halt: stn.Halt, Platforms: []SnapshotPlatform{}}
 		for _, pf := range stn.Platforms() {
-			st.Platforms = append(st.Platforms, SnapshotPlatform{No: pf.PfNo, Track: pf.Track.Id.String(), LengthM: float64(pf.Length)})
+			st.Platforms = append(st.Platforms, SnapshotPlatform{No: pf.PfNo, Track: pf.Track.Id.String(), LengthM: float64(pf.Length), Islands: pf.Islands})
 		}
 		s.Stations = append(s.Stations, st)
 	}
@@ -344,6 +346,9 @@ func (s *Snapshot) Build() (*World, error) {
 				fail("%s: length_m must not be negative", what)
 			default:
 				stn.NewStationPlatform(e.Track, pf.No, units.M(pf.LengthM))
+				for _, island := range pf.Islands {
+					stn.AddIsland(pf.No, island)
+				}
 			}
 		}
 	}

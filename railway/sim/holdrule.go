@@ -36,6 +36,11 @@ type PrecedenceConfig struct {
 	// loop (stationplan.go). 0 keeps through tracks for trains that run
 	// straight through, as before.
 	ThroughTrackMaxStayMin units.Minutes `json:"through_track_max_stay_min,omitempty"`
+	// PreferSamePlatform sends a train that calls, and cannot have its booked
+	// platform, to the other side of the same platform before any other track
+	// of the same rank, where the world says which tracks share one
+	// (stationplan.go). Off, it goes by the station's layout alone.
+	PreferSamePlatform bool `json:"prefer_same_platform,omitempty"`
 
 	// MinPriorityGap and MinSavingMin are the thresholds rule's settings: hold
 	// only for a train at least this much higher in priority, that would

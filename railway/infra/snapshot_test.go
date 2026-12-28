@@ -178,6 +178,35 @@ func TestSnapshotBuild(t *testing.T) {
 	}
 }
 
+// Tracks with an island in common share a platform, and the labels survive a
+// snapshot; without any, no two tracks do.
+func TestSnapshotIslands(t *testing.T) {
+	s := tinySnapshot()
+	for _, share := range []bool{false, true} {
+		if share {
+			s.Stations[0].Platforms[0].Islands = []string{"side", "1/2"}
+			s.Stations[0].Platforms[1].Islands = []string{"1/2"}
+		}
+		w, err := s.Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := w.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w, err = again.Build(); err != nil {
+			t.Fatal(err)
+		}
+		stn, _ := w.GetStation("A")
+		pf1, _ := stn.PlatformNo("1")
+		pf2, _ := stn.PlatformNo("2")
+		if pf1.SharesPlatform(pf2) != share || pf2.SharesPlatform(pf1) != share {
+			t.Errorf("the tracks share a platform: %v, want %v", !share, share)
+		}
+	}
+}
+
 func TestSnapshotBuildErrors(t *testing.T) {
 	for _, c := range []struct {
 		name  string

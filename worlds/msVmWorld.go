@@ -49,7 +49,8 @@ const (
 // and Arakkonam lines one at CGL. There are none elsewhere. The tracks and
 // their order are OpenStreetMap's; the crossovers, the signals, about one a
 // kilometre to CGL and one a stretch between real stations beyond, and some
-// platform numbers are assumed. See docs/trainapp/ms_vm/plan.md.
+// platform numbers are assumed. Which tracks share a platform (Beside) is
+// OpenStreetMap's too, left out where it draws no platforms. See docs/trainapp/ms_vm/plan.md.
 func BuildMsVmDoubleLineWorld() *infra.World {
 	world := &infra.World{}
 	world.Init(infra.WorldData{
@@ -104,14 +105,14 @@ func BuildMsVmDoubleLineWorld() *infra.World {
 
 	ms := build("MS", "Chennai Egmore",
 		tm.Layout{Edge: "W", TurnoutKmph: msVmYardTurnout, EastCrossovers: []string{x}},
-		tm.Pf("1", 391), tm.Pf("2", 411), tm.Pf("3", 356),
-		yardMain("4", 637), yardMain("5", 614),
-		tm.Pf("6", 712), tm.Pf("7", 593), tm.Pf("8", 594), tm.Pf("9", 544),
+		tm.Pf("1", 391).Beside("1/2"), tm.Pf("2", 411).Beside("1/2"), tm.Pf("3", 356).Beside("3/4"),
+		yardMain("4", 637).Beside("3/4"), yardMain("5", 614).Beside("5/6"),
+		tm.Pf("6", 712).Beside("5/6"), tm.Pf("7", 593).Beside("7/8"), tm.Pf("8", 594).Beside("7/8"), tm.Pf("9", 544),
 	)
-	mbm := build("MBM", "Mambalam", tm.Layout{}, main("4", 592), main("3", 592))
-	gdy := build("GDY", "Guindy", tm.Layout{}, main("4", 484), main("3", 484))
-	stm := build("STM", "St Thomas Mount", tm.Layout{}, main("4", 278), main("3", 278))
-	tlm := build("TLM", "Tirusulam", tm.Layout{}, main("4", 299), main("3", 299))
+	mbm := build("MBM", "Mambalam", tm.Layout{}, main("4", 592).Beside("3/4"), main("3", 592).Beside("3/4"))
+	gdy := build("GDY", "Guindy", tm.Layout{}, main("4", 484).Beside("3/4"), main("3", 484).Beside("3/4"))
+	stm := build("STM", "St Thomas Mount", tm.Layout{}, main("4", 278).Beside("3/4"), main("3", 278).Beside("3/4"))
+	tlm := build("TLM", "Tirusulam", tm.Layout{}, main("4", 299).Beside("3/4"), main("3", 299).Beside("3/4"))
 	// PF7 to PF10 and T2 hang off the Down line, PF4 to PF6 and T1 off the Up:
 	// each reaches the other's only over a crossover. To the VM side PF4 is on
 	// the third line, a crossover from the Up. PF9 and PF10 are not on the
@@ -119,9 +120,9 @@ func BuildMsVmDoubleLineWorld() *infra.World {
 	tbm := build("TBM", "Tambaram",
 		tm.Layout{TurnoutKmph: msVmYardTurnout, WestMains: []int{3, 6},
 			WestCrossovers: []string{x}, EastCrossovers: []string{x, x}},
-		tm.Pf("10", 590), tm.Pf("9", 590), tm.Pf("8", 590),
-		main("7", 590), tm.Track{PfNo: "2", Join: tm.JoinAbove},
-		tm.Track{PfNo: "6", Length: 562, Join: tm.JoinBelow}, main("5", 562),
+		tm.Pf("10", 590), tm.Pf("9", 590), tm.Pf("8", 590).Beside("7/8"),
+		main("7", 590).Beside("7/8"), tm.Track{PfNo: "2", Join: tm.JoinAbove},
+		tm.Track{PfNo: "6", Length: 562, Join: tm.JoinBelow}.Beside("5/6"), main("5", 562).Beside("5/6"),
 		tm.Track{PfNo: "1", Join: tm.JoinAbove}, main("4", 337),
 	)
 	vdr := build("VDR", "Vandalur", tm.Layout{}, main("3", msVmPf), main("2", msVmPf), main("1", msVmPf))
@@ -129,16 +130,16 @@ func BuildMsVmDoubleLineWorld() *infra.World {
 	gi := build("GI", "Guduvancheri", upThird,
 		main("1", msVmPf), loop("2"), main("3", msVmPf), main("4", msVmPf))
 	skl := build("SKL", "Singaperumalkoil", upThird,
-		loop("4"), main("2", 289), main("1", 285), main("3", 252))
+		loop("4"), main("2", 289).Beside("1/2"), main("1", 285).Beside("1/2", "1/3"), main("3", 252).Beside("1/3"))
 	cgl := build("CGL", "Chengalpattu Jn",
 		tm.Layout{TurnoutKmph: msVmYardTurnout, WestMains: []int{1, 3, 4, 5}, EastMains: []int{1, 3},
 			WestCrossovers: []string{x, x, x}, EastCrossovers: []string{x}},
-		tm.Pf("7", 545), main("6", 545), tm.Pf("5", 613), main("4", 613),
-		main("3", 626), tm.Pf("2", 626), tm.Pf("1", 771),
+		tm.Pf("7", 545).Beside("6/7"), main("6", 545).Beside("6/7"), tm.Pf("5", 613).Beside("4/5"), main("4", 613).Beside("4/5"),
+		main("3", 626).Beside("2/3"), tm.Pf("2", 626).Beside("2/3"), tm.Pf("1", 771),
 	)
 	kgz := build("KGZ", "Karunguzhi", tm.Layout{}, loop("3"), main("2", msVmPf), main("1", msVmPf), loop("4"))
 	mmk := build("MMK", "Madurantakam", tm.Layout{}, tm.Pf("3", msVmPf), main("2", msVmPf), main("1", msVmPf), loop("4"))
-	mlmr := build("MLMR", "Melmaruvathur", tm.Layout{}, tm.Pf("4", 616), main("3", 616), tm.Pf("2", 620), main("1", 620))
+	mlmr := build("MLMR", "Melmaruvathur", tm.Layout{}, tm.Pf("4", 616).Beside("3/4"), main("3", 616).Beside("3/4"), tm.Pf("2", 620).Beside("1/2"), main("1", 620).Beside("1/2"))
 	ola := build("OLA", "Olakur", tm.Layout{}, loop("3"), main("1", msVmPf), loop("4"), main("2", msVmPf), loop("5"))
 	tmv := build("TMV", "Tindivanam", tm.Layout{}, loop("3"), main("1", msVmPf), main("2", msVmPf))
 	mtl := build("MTL", "Mailam", tm.Layout{}, loop("3"), main("1", msVmPf), main("2", msVmPf), loop("4"))
@@ -148,8 +149,8 @@ func BuildMsVmDoubleLineWorld() *infra.World {
 		loop("4"), main("3", msVmPf), loop("5"), main("2", msVmPf), loop("6"), tm.Track{Siding: "Gd1"})
 	vm := build("VM", "Villupuram Jn",
 		tm.Layout{Edge: "E", TurnoutKmph: msVmYardTurnout, WestCrossovers: []string{x}},
-		tm.Pf("7", 551), tm.Pf("6", 551), yardMain("5", 589), yardMain("4", 589),
-		tm.Pf("3", 602), tm.Pf("2", 602), tm.Pf("1", 614),
+		tm.Pf("7", 551).Beside("6/7"), tm.Pf("6", 551).Beside("6/7"), yardMain("5", 589).Beside("4/5"), yardMain("4", 589).Beside("4/5"),
+		tm.Pf("3", 602).Beside("2/3"), tm.Pf("2", 602).Beside("2/3"), tm.Pf("1", 614),
 	)
 
 	// km are measured along the map's track

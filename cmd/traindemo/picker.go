@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"trainapp/railway/kpi/report"
+	"trainapp/railway/ops"
 	"trainapp/railway/scenario"
 	"trainapp/visualization/runs"
 	"trainapp/visualization/schematic"
@@ -837,6 +838,17 @@ func (p *picker) scheduleBox(sc *scenario.Scenario, l screenLayout) (string, []s
 	return title, append(out, " "+strings.Join(key, "  "))
 }
 
+// plannedStand is how long the schedule has a train stand at a stop, in
+// minutes: its dwell, or for a timed stop its departure less its arrival, but
+// no less than its minimum dwell. It reports false if the schedule gives
+// neither.
+func plannedStand(sp *ops.SchedulePoint) (float64, bool) {
+	if sp.Kind() == ops.SpStop && sp.ArrTime >= 0 && sp.DeptTime >= 0 {
+		return max(sp.DeptTime-sp.ArrTime, sp.DwellTime), true
+	}
+	return sp.DwellTime, sp.DwellTime >= 0
+}
+
 // timetableBox is the picked train's timetable: a row per schedule point,
 // with the times and platforms of the last run under the selected rule if
 // there is one, else the planned ones, dimmed, and "—" where the schedule
@@ -870,7 +882,10 @@ func (p *picker) timetableBox(sc *scenario.Scenario, l screenLayout) (string, []
 		}
 		pf, arr, dep, plan, actual := tui.Dim.Render(tui.ValueOr(sp.SpPfNo, "—")), planned(sp.ArrTime), planned(sp.DeptTime), "", ""
 		if !sp.IsPass() {
-			plan = fmt.Sprintf("%g", sp.DwellTime) // the schedule's, so not dimmed
+			plan = "—"
+			if stand, ok := plannedStand(sp); ok {
+				plan = fmt.Sprintf("%g", stand) // the schedule's, so not dimmed
+			}
 		}
 		if i < len(calls) {
 			c := calls[i]
@@ -879,7 +894,7 @@ func (p *picker) timetableBox(sc *scenario.Scenario, l screenLayout) (string, []
 				dep = tui.Clock(c.Dep)
 				if stood := c.Dep - c.Arr; !sp.IsPass() || stood >= 0.05 { // a pass that stopped shows its stand
 					actual = fmt.Sprintf("%.1f", stood)
-					if stood > sp.DwellTime+0.5 || sp.IsPass() { // stood longer than planned
+					if stand, ok := plannedStand(sp); sp.IsPass() || (ok && stood > stand+0.5) { // stood longer than planned
 						actual = tui.Amber.Render(actual)
 					}
 				}

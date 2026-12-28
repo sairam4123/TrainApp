@@ -248,29 +248,39 @@ func (p *precedence) standing(stay float64) bool {
 }
 
 // rankCandidates sorts the candidates for train t at stop k, best first.
-// Between tracks of the same rank it prefers the one on the train's own side:
-// first the way in and out that crosses fewest other running lines' main
-// routes, then the quickest way through the station's throats. So a train is
-// not sent across the other line to a loop on the far side when there is one
-// next to its own. Where some of the tracks lead on to its own line, one that
-// leads on only to a line signalled both ways counts as a crossing more.
+// Between tracks of the same rank, with prefer_same_platform set, a call goes
+// to one that shares its booked track's platform first, so its passengers
+// only walk across. Then it prefers the one on the train's own side: first
+// the way in and out that crosses fewest other running lines' main routes,
+// then the quickest way through the station's throats. So a train is not sent
+// across the other line to a loop on the far side when there is one next to
+// its own. Where some of the tracks lead on to its own line, one that leads on
+// only to a line signalled both ways counts as a crossing more.
 // Platform order breaks what ties remain. Tracks the train
 // cannot call at (callable) are left out, so the list may be empty.
 func (p *precedence) rankCandidates(t *ops.Train, k int, stn *infra.Station, cands []candidate, stay float64) []candidate {
 	type keyed struct {
 		c         candidate
 		rank      int
+		walk      int // 1 if passengers must leave the booked platform
 		crossings int
 		time      float64
 		relief    bool // leads on only to a both-ways line
 	}
+	sp := t.Schedule()[k]
+	booked, across := stn.PlatformNo(sp.SpPfNo)
+	across = across && p.cfg.PreferSamePlatform && passengers(sp)
 	var ks []keyed
 	for _, c := range cands {
 		if !callable(t.Schedule()[k], c.pf) || !turnable(t, t.Schedule()[k], c.pf) {
 			continue
 		}
 		crossings, time := p.side(t, k, stn, c)
-		ks = append(ks, keyed{c, p.rank(t, k, stn, c, stay), crossings, time, p.leavesByRelief(t, k, stn, c)})
+		walk := 0
+		if across && !c.pf.SharesPlatform(booked) {
+			walk = 1
+		}
+		ks = append(ks, keyed{c, p.rank(t, k, stn, c, stay), walk, crossings, time, p.leavesByRelief(t, k, stn, c)})
 	}
 	if slices.ContainsFunc(ks, func(kc keyed) bool { return !kc.relief }) {
 		for i := range ks {
@@ -280,7 +290,7 @@ func (p *precedence) rankCandidates(t *ops.Train, k int, stn *infra.Station, can
 		}
 	}
 	slices.SortStableFunc(ks, func(a, b keyed) int {
-		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.crossings, b.crossings), cmp.Compare(a.time, b.time))
+		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.walk, b.walk), cmp.Compare(a.crossings, b.crossings), cmp.Compare(a.time, b.time))
 	})
 	out := make([]candidate, len(ks))
 	for i, kc := range ks {

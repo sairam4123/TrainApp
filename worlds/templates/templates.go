@@ -53,6 +53,18 @@ type Track struct {
 	// throats: JoinAbove, JoinBelow or JoinBoth; empty shares the tracks
 	// between two mains out (see Layout).
 	Join string
+	// Islands names the physical platform on each side of the track, empty
+	// for none or not known; tracks with a name in common share one
+	// (infra.Platform.Islands).
+	Islands [2]string
+}
+
+// Beside returns the track with the physical platforms it runs beside: one, or
+// two with one on each side.
+func (t Track) Beside(island string, other ...string) Track {
+	t.Islands = [2]string{island}
+	copy(t.Islands[1:], other)
+	return t
 }
 
 // Which main a track between two mains hangs off (Track.Join).
@@ -199,6 +211,11 @@ func BuildStation(world *infra.World, code ids.StnCode, name string, layout Layo
 		var trk *infra.TrackSegment
 		if t.PfNo != "" {
 			s, e, trk = Platform(world, stn, t.PfNo, t.Length)
+			for _, island := range t.Islands {
+				if island != "" {
+					stn.AddIsland(t.PfNo, island)
+				}
+			}
 		} else {
 			length := t.SidingLength
 			if length == 0 {
